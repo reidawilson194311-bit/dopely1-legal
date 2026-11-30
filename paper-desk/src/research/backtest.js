@@ -8,14 +8,17 @@
  * every trade pays `costRate` on the fraction of the account that changes
  * hands: fees, half the spread and slippage, both ways.
  *
- * Long only, no leverage, and cash earns nothing.
+ * Negative weights are short positions, which pay `borrowRate` a year on
+ * their size. Strategies keep their own gross exposure at or under 1 (no
+ * leverage), and cash earns nothing.
  */
-export function runDaily(panel, decide, { costRate, startIndex = 0 }) {
+export function runDaily(panel, decide, { costRate, startIndex = 0, borrowRate = 0, periodsPerYear = 252 }) {
   const { dates, symbols, open, close } = panel;
   let w = {};
   const returns = [];
   const outDates = [];
-  const entries = []; // positions opened each day
+  const entries = []; // positions opened (or flipped long/short) each day
+  const turns = []; // fraction of the account traded each day, both sides counted
   let turnover = 0;
 
   for (let t = startIndex; t < dates.length - 1; t++) {
@@ -35,13 +38,15 @@ export function runDaily(panel, decide, { costRate, startIndex = 0 }) {
     // Trade at the open. Something with no price tomorrow cannot be bought.
     let cost = 0;
     let opened = 0;
+    let tw = 0;
     if (target) {
       const next = {};
-      for (const [s, x] of Object.entries(target)) if (x > 1e-9 && open[s]?.[t + 1] && close[s]?.[t + 1]) next[s] = x;
-      let tw = 0;
+      for (const [s, x] of Object.entries(target)) if (Math.abs(x) > 1e-9 && open[s]?.[t + 1] && close[s]?.[t + 1]) next[s] = x;
       for (const s of new Set([...Object.keys(w), ...Object.keys(next)])) {
         tw += Math.abs((next[s] || 0) - (w[s] || 0));
-        if (!(w[s] > 1e-9) && next[s] > 1e-9) opened++;
+        const was = w[s] || 0;
+        const now = next[s] || 0;
+        if (Math.abs(now) > 1e-9 && (Math.abs(was) < 1e-9 || Math.sign(was) !== Math.sign(now))) opened++;
       }
       cost = tw * costRate;
       turnover += tw;
@@ -59,11 +64,14 @@ export function runDaily(panel, decide, { costRate, startIndex = 0 }) {
     }
     w = drift(w, h, r2);
 
-    returns.push((1 + r1) * (1 - cost) * (1 + r2) - 1);
+    // Shorts pay to borrow what they sold, a day at a time.
+    const borrow = (Object.values(w).reduce((a, x) => a + Math.max(0, -x), 0) * borrowRate) / periodsPerYear;
+    returns.push((1 + r1) * (1 - cost) * (1 + r2) * (1 - borrow) - 1);
     outDates.push(dates[t + 1]);
     entries.push(opened);
+    turns.push(tw);
   }
-  return { returns, dates: outDates, entries, turnover, symbols };
+  return { returns, dates: outDates, entries, turns, turnover, symbols };
 }
 
 /** Weights after each holding moved by its own return; cash makes up the rest. */
@@ -71,7 +79,7 @@ function drift(w, rets, portfolioReturn) {
   const out = {};
   for (const [s, x] of Object.entries(w)) {
     const v = (x * (1 + (rets[s] || 0))) / (1 + portfolioReturn);
-    if (v > 1e-12) out[s] = v;
+    if (Math.abs(v) > 1e-12) out[s] = v;
   }
   return out;
 }
@@ -104,4 +112,45 @@ export function holdOne(panel, symbol, { costRate }) {
     },
     { costRate },
   );
+}
+
+/** A fixed mix, such as 60% SPY and 40% IEF, topped back up monthly: the classic balanced yardstick. */
+export function fixedMix(panel, mix, { costRate, every = 21 }) {
+  let last = -Infinity;
+  return runDaily(
+    panel,
+    (t) => {
+      if (t - last < every || !Object.keys(mix).every((s) => panel.close[s]?.[t])) return null;
+      last = t;
+      return mix;
+    },
+    { costRate },
+  );
+}
+
+/**
+ * Several strategies' daily returns combined with equal risk: each weighted by
+ * the inverse of its volatility over the previous `lookback` days, decided on
+ * yesterday's data. Returns the combined series, entries and turnover.
+ */
+export function blendEqualRisk(parts, lookback = 63) {
+  const n = parts[0].returns.length;
+  const returns = [];
+  const entries = [];
+  const turns = [];
+  for (let i = 0; i < n; i++) {
+    const vols = parts.map((p) => {
+      const win = p.returns.slice(Math.max(0, i - lookback), i);
+      if (win.length < 20) return null;
+      const m = win.reduce((a, b) => a + b, 0) / win.length;
+      return Math.sqrt(win.reduce((a, b) => a + (b - m) ** 2, 0) / (win.length - 1));
+    });
+    const inv = vols.map((v) => (v ? 1 / v : 0));
+    const total = inv.reduce((a, b) => a + b, 0);
+    const w = total > 0 ? inv.map((x) => x / total) : parts.map(() => 1 / parts.length);
+    returns.push(parts.reduce((a, p, k) => a + w[k] * p.returns[i], 0));
+    entries.push(parts.reduce((a, p) => a + (p.entries?.[i] || 0), 0));
+    turns.push(parts.reduce((a, p, k) => a + w[k] * (p.turns?.[i] || 0), 0));
+  }
+  return { returns, entries, turns };
 }

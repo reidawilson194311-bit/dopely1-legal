@@ -14,6 +14,7 @@ import { buildReport, nightSummary, resultsPage, resultsIndex, money, hhmm } fro
 import { tune } from './tune.js';
 import { telegram } from './telegram.js';
 import { runResearch, researchReport, researchPage } from './research/run.js';
+import { rebalanceTrend, trendMessage, trendPage, trendPerformance } from './trend/rebalance.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ROOT } from './settings.js';
 
@@ -41,6 +42,10 @@ async function main() {
       return resultsIndexCmd();
     case 'research':
       return research();
+    case 'trend-rebalance':
+      return trendRebalance();
+    case 'trend-page':
+      return console.log(trendPage(readTrend(args[1])));
     case 'research-page':
       return console.log(researchPage(JSON.parse(readFileSync(args[1], 'utf8'))));
     case 'run':
@@ -75,6 +80,8 @@ async function main() {
   npm run report [-- --night N] the report for the last (or Nth) night
   npm run tune   [-- --night N] which setting would have changed last night
   npm run telegram              find your chat id and send a test message
+  node src/cli.js trend-rebalance [--dry-run] [--out DIR]   the evidence-backed trend desk's weekly paper rebalance
+  node src/cli.js trend-page DIR   the trend desk's page from a folder of rebalance files
   npm run research              backtest every written-down strategy and put it through the Validator
                   [--quick]     a few coins and a month of 5-minute bars, to try it out
                   [--out DIR]   write report.txt and result.json there`);
@@ -364,6 +371,41 @@ async function research() {
   }
 }
 
+/** All saved rebalances in a folder, oldest first. */
+function readTrend(dir) {
+  if (!dir || !existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+}
+
+/**
+ * The evidence-backed trend desk: one weekly rebalance of the Alpaca paper
+ * account toward diversified trend-following targets. --dry-run works out the
+ * orders without sending them. --history DIR adds past rebalances, so the
+ * Telegram message can say how the desk has done since it started.
+ */
+async function trendRebalance() {
+  const R = JSON.parse(readFileSync(join(ROOT, 'settings-research.json'), 'utf8'));
+  const r = await rebalanceTrend({ settings: R, e, dryRun: Boolean(flag('dry-run')) });
+  const past = readTrend(flag('history') === true ? undefined : flag('history'));
+  const perf = trendPerformance([...past, r]);
+  const msg = trendMessage(r, perf);
+  console.log(msg);
+  if (r.orders) for (const o of r.orders) console.log(`  ${o.side} ${o.qty} ${o.symbol} (${o.why}): ${o.status}`);
+  for (const n of r.notes || []) console.log(`  note: ${n}`);
+  const out = flag('out');
+  if (out && out !== true) {
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, 'rebalance.json'), JSON.stringify(r));
+  }
+  if (e.telegramToken && e.telegramChatId) {
+    await telegram({ token: e.telegramToken, chatId: e.telegramChatId }).send(msg).catch((err) => console.log(`telegram: ${err.message}`));
+  }
+  if (r.orders?.some((o) => o.status?.startsWith('failed'))) process.exitCode = 1;
+}
+
 /** The front page of the results branch: one line of totals per desk. */
 function resultsIndexCmd() {
   const root = args[1];
@@ -375,7 +417,7 @@ function resultsIndexCmd() {
       : [];
     return { name, nights };
   });
-  console.log(resultsIndex(desks, { research: existsSync(join(root, 'research')) }));
+  console.log(resultsIndex(desks, { research: existsSync(join(root, 'research')), trend: existsSync(join(root, 'trend')) }));
 }
 
 function lastNight(db) {

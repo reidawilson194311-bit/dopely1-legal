@@ -10,16 +10,75 @@ The point is to answer one question honestly: do these rules make money after
 fees? The article's own posts say its numbers were simulated, and its trade log
 charged no fees. This desk charges them on every fill.
 
-**Three desks**, so the same kind of rules can be compared across markets:
+## How the process works now: evidence first
 
-| Desk | Market | Runs | Fills | Round-trip cost seen in testing |
-|---|---|---|---|---|
-| `meme` | New Solana memecoins | Overnight | Real Jupiter quotes, plus the article's venue fees | ~7% on a $15 ticket |
-| `crypto` | Major coins (BTC, ETH, SOL…) on Coinbase data | Overnight, in the same process | Live best bid/ask, 0.6% taker fee each side | ~1.3% |
-| `stocks` | The 50 most active US stocks | US market hours | Real orders on an Alpaca **paper** account | The spread only, no commission |
+Independent research (peer-reviewed finance journals, academic working papers
+and regulator data) now decides what gets tested and what gets paper-traded,
+ahead of rules from social media. The main findings that shaped this:
 
-All three tag their Telegram messages (`[MEME]`, `[CRYPTO]`, `[STOCKS]`), so
-they can share one chat.
+- **Diversification across many markets, long and short, over months** is
+  where trend following works. It was profitable in every decade since 1880
+  across 67 markets (Hurst, Ooi & Pedersen 2017).
+- **High-turnover and day trading lose after costs** for almost everyone who
+  tries them (Barber & Odean 2000; Barber, Lee, Liu & Odean 2014; Chague et al.
+  2019). Strategies trading under about half the book a month survive costs;
+  few faster ones do (Novy-Marx & Velikov 2016).
+- **Most published edges shrink or fail** once tested properly (McLean & Pontiff
+  2016; Hou, Xue & Zhang 2020). Single-market chart rules failed out of sample
+  as far back as 1999 (Sullivan, Timmermann & White).
+- **Ten years of data can't confirm a modest edge.** Showing a Sharpe ratio of
+  0.5 isn't luck takes about 17 years (Lo 2002).
+
+So, in order:
+
+1. **Research desk** (weekly): every idea is tested on history with costs,
+   tagged by the strength of its outside evidence (*strong, mixed, weak,
+   contradicted*), and listed strongest first. The gates include low turnover.
+2. **Paper trading:**
+   - Evidence-backed designs are paper-traded even before they pass the gates,
+     because our history is too short to confirm them. That's the **trend desk**.
+   - Everything else needs a PASS first.
+3. **Real money** would need a PASS *and* a paper track record. Nothing here can
+   trade real money.
+4. **Controls:** the original article desks (memecoins, intraday crypto) run
+   until 14 December 2026, to check that paper results match the backtest, then
+   stop. The intraday stocks desk is retired.
+
+| Desk | Status | What it does | Runs |
+|---|---|---|---|
+| `trend` | **Evidence-backed, primary** | Diversified trend following, long and short, across 23 ETFs (stocks, bonds, commodities, currencies), 10% volatility target, on the Alpaca **paper** account | Mondays about 7:20am Pacific |
+| research | **Primary** | Tests every idea on history; the leaderboard is sorted by evidence | Saturdays 10:17am Pacific |
+| `meme` | Control, ends 14 Dec | New Solana memecoins, real Jupiter quotes plus the article's fees (~7% round trip) | Overnight |
+| `crypto` | Control, ends 14 Dec | BTC, ETH, SOL and others at the live bid/ask with a 0.6% taker fee (~1.3% round trip) | Overnight |
+| `stocks` | Retired | Intraday most-active US stocks | Manual only |
+
+Every desk tags its Telegram messages (`[TREND]`, `[RESEARCH]`, `[MEME]`,
+`[CRYPTO]`), so they share one chat.
+
+## The trend desk
+
+`src/trend/rebalance.js`, using the same `trendTargets` the research desk
+tests, so what trades is what was tested. Every Monday after the open:
+
+1. It reads daily bars up to Friday's close for 23 ETFs: US, foreign and
+   emerging stocks; Treasuries, inflation-linked, corporate and foreign bonds;
+   gold, silver, oil, agriculture and metals; the dollar, euro, yen, pound,
+   Australian and Canadian dollars.
+2. Each market's signal is the average sign of its 1-, 3- and 12-month returns:
+   long if rising, short if falling, smaller if mixed.
+3. Each position is sized by the inverse of that market's volatility, so calm
+   bond funds and wild oil funds carry similar risk. The whole book is aimed at
+   10% volatility, never above 100% gross exposure (no leverage).
+4. It moves the Alpaca **paper** account there with market orders in whole
+   shares. A position that flips is closed, then reopened. Changes under 0.5% of
+   the book are skipped, to avoid churning (the buy/hold-spread idea from
+   Novy-Marx & Velikov). Anything Alpaca can't short is held flat instead.
+5. It saves the rebalance to `trend/` on the results branch, with performance
+   since the start against SPY and a 60/40 mix, and sends a `[TREND]` message.
+
+The research says this design earns its keep over years and in crises, and is
+often flat or down in between. A few weeks of paper results mostly test that
+the orders, fills and timing work.
 
 ```
   GeckoTerminal new pools ──> watchlist (6 h) ──> SCANNER ──> ANALYST ──> EXECUTOR ──> RISK
@@ -182,6 +241,19 @@ npm run research -- --quick   # 3 coins and a month of 5-minute bars, to try it 
   (GEM), Connors' RSI(2) on SPY, the golden cross on SPY and on BTC, and the
   Turtles' System 2 (55-day in, 20-day out). Nothing is picked with hindsight,
   so the overfitting gate doesn't apply, but each still counts as a trial.
+- **Evidence-backed designs**, on 23 multi-asset ETFs (stocks, bonds,
+  commodities, currencies), measured against a 60/40 stocks-and-bonds mix:
+  - diversified trend following as the long-run research does it (long/short,
+    1-, 3- and 12-month signals, sized by risk, 10% volatility target), as
+    published and in a small grid (long-only versus long/short, weekly versus
+    monthly)
+  - **a blend** of that trend book, cross-asset momentum and plain SPY,
+    combined with equal risk and judged as one strategy (Asness, Moskowitz &
+    Pedersen 2013)
+
+  Shorts pay a 1% a year borrow cost.
+- **Every strategy is tagged by its outside evidence** (*strong, mixed, weak,
+  contradicted*, with the reason), and the leaderboard is sorted by it.
 - **The backtester** (`src/research/backtest.js`) decides at a day's close and
   trades at the next open, so it can't use a price it couldn't have traded at.
   It charges costs on every change in holdings (crypto 0.65% a side, ETFs
@@ -200,6 +272,11 @@ npm run research -- --quick   # 3 coins and a month of 5-minute bars, to try it 
      cross-validation).
   5. **Double costs:** it must still make money with costs doubled.
   6. **At least 30 trades** out of sample.
+  7. **Low turnover:** no more than 50% of the book traded a month (Novy-Marx &
+     Velikov 2016).
+
+  Every result also shows its 95% Sharpe range, and how many years of data a
+  Sharpe that size would need to stand out from luck (Lo 2002).
 - **The Risk Manager** sizes anything that passes: aim for 12% yearly
   volatility, never more than a quarter of the Kelly bet, never leverage. It
   also sets a 15% drawdown stop for when it trades.
@@ -228,37 +305,40 @@ flip in or out on a revision of a few cents, which can move an 8-year crypto
 result by a few percent a year between runs. So far, no verdict has been close
 enough to a pass mark for this to change it.
 
-## Running it every night
+## Running it on a schedule
 
 ### On GitHub, with nothing to install
 
 Runs are free because the repository is public. Times are Pacific. GitHub
 schedules in UTC, so the overnight run moves an hour later in daylight time
-(mid-March to early November). The stocks run follows New York's clock all
+(mid-March to early November). The trend desk follows New York's clock all
 year.
 
-- **Overnight, memecoins and crypto together** (`.github/workflows/paper-desk.yml`):
-  starts at 11:03pm, watches for 40 minutes, takes entries from 11:45pm to
-  4:30am, and reports around 4:40am. That is 4¾ hours of entries instead of the
-  article's 6¾, because GitHub stops every job at 6 hours.
-- **Stocks, market days** (`.github/workflows/paper-desk-stocks.yml`): starts
-  around 7:20am, takes entries until noon, sells everything by 12:30pm, and
-  reports. Holidays and half days come from Alpaca's calendar. Until the Alpaca
-  secrets are added, it skips quietly.
+- **Trend desk, Mondays** (`.github/workflows/paper-desk-trend.yml`): about
+  10:20am New York, 7:20am Pacific, all year, including across clock changes.
+  Rebalances the Alpaca paper account. *Run workflow* with **dry run** ticked
+  works out the orders without sending any.
+- **Research, Saturdays** (`.github/workflows/paper-desk-research.yml`): 10:17am
+  Pacific.
+- **Controls, overnight until 14 December** (`.github/workflows/paper-desk.yml`):
+  memecoins and crypto together. Starts at 11:03pm, watches for 40 minutes,
+  takes entries from 11:45pm to 4:30am, and reports around 4:40am. After
+  `CONTROL_END` in the workflow, the schedule skips them; a manual run still
+  works.
+- **Stocks, retired** (`.github/workflows/paper-desk-stocks.yml`): manual only.
 
-- **Results:** the `paper-desk-results` branch. Its README totals each desk on
-  one line, and each desk's folder lists every session with its full report and
-  tuning notes.
-- **Run one now:** Actions → paper desk → Run workflow.
+- **Results:** the `paper-desk-results` branch. Its README links the trend desk
+  and the research leaderboard first, then totals the control desks.
+- **Run one now:** Actions → paper desk trend (or research) → Run workflow.
 - **Check the connections:** Actions → paper desk connection test → Run
   workflow. In about a minute it sends one Telegram message and checks every
   desk's data sources: the exact holder check if `SOLANA_RPC_URL` is set,
   Coinbase, and the Alpaca paper account once its keys are added.
 - **Secrets** (Settings → Secrets and variables → Actions): `TELEGRAM_BOT_TOKEN`
   and `TELEGRAM_CHAT_ID` for phone alerts, `SOLANA_RPC_URL` for exact holder
-  checks, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` for the stocks desk.
-- **Stop a desk:** Actions → paper desk (or paper desk stocks) → ⋯ → Disable
-  workflow.
+  checks, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` for the trend desk
+  and the ETF research.
+- **Stop a desk:** Actions → its workflow → ⋯ → Disable workflow.
 
 ### On your own computer
 

@@ -143,7 +143,7 @@ test('judge fails a strategy that loses out of sample, and sizes one that passes
   const dates = Array.from({ length: days }, (_, i) => `d${i}`);
   // Settings that really differ: picking on the past should carry into the future.
   const good = Array.from({ length: 6 }, (_, k) => ({ name: `g${k}`, returns: dates.map(() => 0.0015 + k * 0.001 + gauss(r) * 0.01), entries: dates.map(() => 1) }));
-  const gates = { MIN_OOS_SHARPE: 0.5, MIN_WINDOWS_POSITIVE: 0.6, MIN_DSR: 0.95, MAX_PBO: 0.5, COST_STRESS: 2, MIN_OOS_TRADES: 30 };
+  const gates = { MIN_OOS_SHARPE: 0.5, MIN_WINDOWS_POSITIVE: 0.6, MIN_DSR: 0.95, MAX_PBO: 0.5, COST_STRESS: 2, MIN_OOS_TRADES: 30, MAX_MONTHLY_TURNOVER: 0.5 };
   const risk = { TARGET_PORTFOLIO_VOL: 0.12, KELLY_FRACTION: 0.25 };
   const wf = walkForward({ dates, variants: good, isLen: 500, oosLen: 125 });
   const j = judge({ wf, wfStress: wf, matrix: good.map((v) => v.returns), trials: 6, srVariance: 0.0001, periodsPerYear: 252, gates, risk, benchmark: null });
@@ -257,7 +257,7 @@ test('an untuned rule has nothing to overfit, and the report shows the new verdi
   const dates = Array.from({ length: 800 }, (_, i) => new Date(Date.UTC(2018, 0, 1) + i * 86_400_000).toISOString().slice(0, 10));
   const one = [{ name: 'as-published:x', returns: dates.map(() => 0.001 + gauss(r) * 0.01), entries: dates.map(() => 1) }];
   const bench = dates.map(() => 0.0005 + gauss(r) * 0.02);
-  const gates = { MIN_OOS_SHARPE: 0.5, MIN_WINDOWS_POSITIVE: 0.6, MIN_DSR: 0.95, MAX_PBO: 0.5, COST_STRESS: 2, MIN_OOS_TRADES: 30 };
+  const gates = { MIN_OOS_SHARPE: 0.5, MIN_WINDOWS_POSITIVE: 0.6, MIN_DSR: 0.95, MAX_PBO: 0.5, COST_STRESS: 2, MIN_OOS_TRADES: 30, MAX_MONTHLY_TURNOVER: 0.5 };
   const wf = walkForward({ dates, variants: one, isLen: 365, oosLen: 182 });
   const j = judge({
     wf, wfStress: wf, matrix: one.map((v) => v.returns), trials: 10, srVariance: 0.0001, periodsPerYear: 365, gates,
@@ -272,7 +272,7 @@ test('an untuned rule has nothing to overfit, and the report shows the new verdi
   assert.ok(j.worst.year && j.worst.month);
   const res = {
     ranAt: '2026-11-30T05:00:00.000Z', trials: 10, quick: false, universes: [{ universe: 'etf', label: 'ETFs', from: dates[0], to: dates.at(-1), days: 800, symbols: 1 }],
-    families: [{ universe: 'etf', label: 'ETFs', family: 'as-published:x', title: 'Rule X', source: 'Someone, 2000', published: true, benchName: 'SPY buy and hold', variants: 1, ...j }],
+    families: [{ universe: 'etf', label: 'ETFs', family: 'as-published:x', title: 'Rule X', source: 'Someone, 2000', published: true, benchName: 'SPY buy and hold', variants: 1, evidence: { tier: 'strong', why: 'a century of data' }, ...j }],
     liveDeskRules: null,
   };
   const report = researchReport(res);
@@ -280,5 +280,9 @@ test('an untuned rule has nothing to overfit, and the report shows the new verdi
   assert.match(report, /source: Someone, 2000/);
   assert.match(report, /vs SPY buy and hold: (VALIDATED|TRADE-OFF|NO EDGE) \(unseen years: growth (yes|no), Sharpe (yes|no); training years/);
   assert.match(report, /worst year \d{4}/);
-  assert.match(researchPage(res), /\| Rule X \*\(as published\)\* \| etf \|/);
+  assert.match(report, /outside evidence: STRONG: a century of data/);
+  assert.match(report, /how sure: Sharpe -?\d\.\d\d, 95% range -?\d\.\d\d to -?\d\.\d\d over \d\.\d years/);
+  assert.match(report, /turnover: \d+% of the book a month/);
+  assert.ok(j.gates.some((g) => g.gate === 'low turnover' && g.pass));
+  assert.match(researchPage(res), /\| \*\*strong\*\* \| (\*\*PASS\*\*|fail) \|.*\| Rule X \*\(as published\)\* \| etf \|/);
 });

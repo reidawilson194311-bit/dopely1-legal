@@ -15,6 +15,7 @@ export function walkForward({ dates, variants, isLen, oosLen }) {
   const oosDates = [];
   const windows = [];
   let trades = 0;
+  let turned = 0;
   for (let start = isLen; start < T; start += oosLen) {
     const end = Math.min(T, start + oosLen);
     let best = null;
@@ -30,9 +31,10 @@ export function walkForward({ dates, variants, isLen, oosLen }) {
     oos.push(...slice);
     oosDates.push(...dates.slice(start, end));
     trades += best.entries.slice(start, end).reduce((a, b) => a + b, 0);
+    turned += (best.turns || []).slice(start, end).reduce((a, b) => a + b, 0);
     windows.push({ from: dates[start], to: dates[end - 1], pick: best.name, ret: slice.reduce((g, r) => g * (1 + r), 1) - 1 });
   }
-  return { returns: oos, dates: oosDates, windows, trades };
+  return { returns: oos, dates: oosDates, windows, trades, turned };
 }
 
 /** Variance of the per-period Sharpe ratios of every variant tried, for the deflated Sharpe test. */
@@ -84,6 +86,17 @@ export function worstPeriods(returns, dates) {
   return { year, month: worst(7) };
 }
 
+/**
+ * How well the data can pin a Sharpe ratio down (Lo 2002): its standard error
+ * is about sqrt((1 + SR^2/2) / years). Returns the 95% range, and how many
+ * years of data it would take for a Sharpe this size to stand out from zero.
+ */
+export function sharpePrecision(annualSr, years) {
+  const se = Math.sqrt((1 + (annualSr * annualSr) / 2) / Math.max(years, 1e-9));
+  const needed = annualSr > 0 ? (1.96 ** 2 * (1 + (annualSr * annualSr) / 2)) / (annualSr * annualSr) : null;
+  return { low: annualSr - 1.96 * se, high: annualSr + 1.96 * se, years, yearsNeeded: needed };
+}
+
 export function judge({ wf, wfStress, matrix, trials, srVariance, periodsPerYear, gates, risk, benchmark, training = null }) {
   const r = wf.returns;
   const oosSharpe = annualSharpe(r, periodsPerYear);
@@ -91,6 +104,9 @@ export function judge({ wf, wfStress, matrix, trials, srVariance, periodsPerYear
   const d = deflatedSharpe(r, trials, srVariance);
   const p = pbo(matrix);
   const stressCagr = cagr(wfStress.returns, periodsPerYear);
+  // One-sided: buying and selling the same position is one round trip, counted once.
+  const months = r.length / (periodsPerYear / 12);
+  const monthlyTurnover = months > 0 ? (wf.turned || 0) / 2 / months : 0;
   const list = [
     { gate: 'profitable after costs, out of sample', value: oosSharpe, need: `Sharpe ≥ ${gates.MIN_OOS_SHARPE}`, pass: oosSharpe >= gates.MIN_OOS_SHARPE && cagr(r, periodsPerYear) > 0 },
     { gate: 'holds across walk-forward windows', value: positive, need: `≥ ${Math.round(gates.MIN_WINDOWS_POSITIVE * 100)}% of windows up`, pass: positive >= gates.MIN_WINDOWS_POSITIVE },
@@ -101,6 +117,8 @@ export function judge({ wf, wfStress, matrix, trials, srVariance, periodsPerYear
       : { gate: 'probability of overfitting', value: p, need: `≤ ${gates.MAX_PBO}`, pass: p != null && p <= gates.MAX_PBO },
     { gate: `still profitable at ${gates.COST_STRESS}x costs`, value: stressCagr, need: 'yearly return > 0', pass: stressCagr > 0 },
     { gate: 'enough trades to mean anything', value: wf.trades, need: `≥ ${gates.MIN_OOS_TRADES}`, pass: wf.trades >= gates.MIN_OOS_TRADES },
+    // Novy-Marx and Velikov (2016): strategies trading under ~50% of the book a month survive costs; few faster ones do.
+    { gate: 'low turnover', value: monthlyTurnover, need: `≤ ${Math.round(gates.MAX_MONTHLY_TURNOVER * 100)}% of the book a month`, pass: monthlyTurnover <= gates.MAX_MONTHLY_TURNOVER },
   ];
   const pass = list.every((g) => g.pass);
 
@@ -134,6 +152,8 @@ export function judge({ wf, wfStress, matrix, trials, srVariance, periodsPerYear
     },
     vsBenchmark: benchmark ? benchVerdict({ unseen: { strategy: r, bench: benchmark }, training, periodsPerYear }) : null,
     worst: worstPeriods(r, wf.dates),
+    turnover: monthlyTurnover,
+    precision: sharpePrecision(oosSharpe, r.length / periodsPerYear),
     dsr: d,
     mostPicked: [...picks.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
     sizing: pass ? { exposure, vol, kelly } : null,

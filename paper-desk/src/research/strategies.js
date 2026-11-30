@@ -296,3 +296,113 @@ export function publishedVariants({ universe, symbols }) {
   }
   return out;
 }
+
+/** Annualized volatility of a weighted portfolio over the last n days, from each asset's daily returns. */
+export function portfolioVol(weights, panel, t, n, periodsPerYear) {
+  const syms = Object.keys(weights);
+  if (!syms.length || t - n < 1) return 0;
+  const daily = [];
+  for (let i = t - n + 1; i <= t; i++) {
+    let r = 0;
+    for (const s of syms) {
+      const c = panel.close[s];
+      if (c[i] != null && c[i - 1] != null) r += weights[s] * (c[i] / c[i - 1] - 1);
+    }
+    daily.push(r);
+  }
+  const m = daily.reduce((a, b) => a + b, 0) / daily.length;
+  const v = daily.reduce((a, b) => a + (b - m) ** 2, 0) / (daily.length - 1);
+  return Math.sqrt(v * periodsPerYear);
+}
+
+/**
+ * Diversified trend following as the long-run evidence describes it (Hurst,
+ * Ooi and Pedersen 2017; Moskowitz, Ooi and Pedersen 2012): for every market,
+ * the average of the signs of its 1-, 3- and 12-month returns; each position
+ * sized by the inverse of that market's volatility, so every market carries
+ * similar risk; the whole book scaled toward a volatility target. Long AND
+ * short, across stock indices, bonds, commodities and currencies.
+ *
+ * Here with ETFs instead of futures, and with gross exposure capped at 1:
+ * no leverage, so with low-volatility bonds in the mix it usually runs under
+ * the target. Sharpe ratios are unaffected by that; returns are smaller.
+ */
+export function trendTargets(panel, ind, t, { longShort, targetVol, periodsPerYear }) {
+  const raw = {};
+  for (const s of panel.symbols) {
+    const c = panel.close[s];
+    if (c[t] == null || t < 252 || c[t - 252] == null) continue;
+    const signal = [21, 63, 252].reduce((a, n) => a + Math.sign(ind.ret(s, n, t) ?? 0), 0) / 3;
+    const side = longShort ? signal : Math.max(0, signal);
+    const vol = ind.vol(s, 60, t, periodsPerYear);
+    if (!side || !vol) continue;
+    raw[s] = side / vol;
+  }
+  const pv = portfolioVol(raw, panel, t, 60, periodsPerYear);
+  let k = pv > 0 ? targetVol / pv : 0;
+  const gross = Object.values(raw).reduce((a, x) => a + Math.abs(x), 0) * k;
+  if (gross > 1) k /= gross; // no leverage
+  return Object.fromEntries(Object.entries(raw).map(([s, x]) => [s, x * k]));
+}
+
+export function multiAssetVariants({ universe, periodsPerYear }) {
+  if (universe !== 'multi-asset') return [];
+  const out = [];
+  const make = (cfg) => (panel) => {
+    const ind = indicators(panel);
+    let last = -Infinity;
+    return (t) => {
+      if (t < 252 || t - last < cfg.rebalanceDays) return null;
+      last = t;
+      return trendTargets(panel, ind, t, { ...cfg, periodsPerYear });
+    };
+  };
+  // As the papers describe it: long/short, weekly, 10% volatility target.
+  out.push({
+    family: 'as-published:diversified-trend',
+    name: 'as-published:diversified-trend',
+    title: 'Diversified trend following, long/short, 10% vol target',
+    source: 'Hurst, Ooi and Pedersen, A Century of Evidence on Trend-Following Investing, 2017',
+    published: true,
+    params: { longShort: true, rebalanceDays: 5, targetVol: 0.1 },
+    universe,
+    make: make({ longShort: true, rebalanceDays: 5, targetVol: 0.1 }),
+  });
+  // A small grid around it: long-only versus long/short, weekly versus monthly.
+  for (const longShort of [true, false]) {
+    for (const rebalanceDays of [5, 21]) {
+      const params = { longShort, rebalanceDays, targetVol: 0.1 };
+      out.push({
+        family: 'diversified-trend',
+        name: `diversified-trend:${longShort ? 'long-short' : 'long-only'}-${rebalanceDays === 5 ? 'weekly' : 'monthly'}`,
+        params,
+        universe,
+        make: make(params),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * How strong the outside evidence is for each family, so the leaderboard can
+ * put the best-supported ideas first. "contradicted" means the research says
+ * this kind of strategy loses for people who try it.
+ */
+export const EVIDENCE = {
+  'as-published:diversified-trend': ['strong', 'profitable in every decade since 1880 across 67 markets (Hurst, Ooi & Pedersen 2017)'],
+  'diversified-trend': ['strong', 'time-series momentum across asset classes (Moskowitz, Ooi & Pedersen 2012; Hurst et al. 2017)'],
+  'blend:trend+momentum+hold': ['strong', 'combining low-correlation premia (Asness, Moskowitz & Pedersen 2013)'],
+  'momentum-rotation': ['mixed', 'momentum is real but crash-prone and shrinks after publication (Daniel & Moskowitz 2016; McLean & Pontiff 2016)'],
+  'as-published:antonacci-gem': ['mixed', 'two-asset momentum; little breadth'],
+  'as-published:faber-10-month': ['mixed', 'long-only trend on five assets; no short side'],
+  'trend-average': ['mixed', 'long-only trend in one asset class: lacks the breadth and short side the evidence relies on'],
+  'trend-breakout': ['mixed', 'long-only trend in one asset class: lacks the breadth and short side the evidence relies on'],
+  'as-published:turtle-55-20': ['mixed', 'long-only trend in one asset class'],
+  'as-published:golden-cross-spy': ['weak', 'single-market chart rule; such rules failed out of sample (Sullivan, Timmermann & White 1999)'],
+  'as-published:golden-cross-btc': ['weak', 'single-market chart rule; crypto momentum is sample-dependent (Grobys et al.)'],
+  'mean-reversion': ['weak', 'short-horizon technical rules failed out of sample (Sullivan, Timmermann & White 1999)'],
+  'as-published:connors-rsi2-spy': ['weak', 'short-horizon technical rule'],
+  'crypto-desk-rules': ['contradicted', 'high-turnover retail trading loses after costs (Barber & Odean 2000; Novy-Marx & Velikov 2016)'],
+};
+export const TIER_ORDER = { strong: 0, mixed: 1, weak: 2, contradicted: 3 };
