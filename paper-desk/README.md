@@ -177,6 +177,11 @@ npm run research -- --quick   # 3 coins and a month of 5-minute bars, to try it 
   uptrend). They run on 12 crypto majors since 2017 and 20 US ETFs since 2016.
   The live crypto desk's own rules are tested too, on 240 days of real
   5-minute bars.
+- **Famous rules run exactly as published**, untuned, each judged on its own:
+  Faber's 10-month timing on five asset classes, Antonacci's dual momentum
+  (GEM), Connors' RSI(2) on SPY, the golden cross on SPY and on BTC, and the
+  Turtles' System 2 (55-day in, 20-day out). Nothing is picked with hindsight,
+  so the overfitting gate doesn't apply, but each still counts as a trial.
 - **The backtester** (`src/research/backtest.js`) decides at a day's close and
   trades at the next open, so it can't use a price it couldn't have traded at.
   It charges costs on every change in holdings (crypto 0.65% a side, ETFs
@@ -199,10 +204,29 @@ npm run research -- --quick   # 3 coins and a month of 5-minute bars, to try it 
   volatility, never more than a quarter of the Kelly bet, never leverage. It
   also sets a 15% drawdown stop for when it trades.
 
+- **Against just holding**, every strategy also gets one of three verdicts.
+  The benchmark is buying and holding SPY for ETFs, or BTC for crypto, over the
+  same days:
+  - **validated:** beat it on growth *and* Sharpe, in the training years and the unseen years
+  - **trade-off:** beat it on one of the two in the unseen years, usually the
+    same growth with a smaller crash
+  - **no edge:** beat it on neither
+
+  A strategy can fail the gates and still be a useful trade-off, or pass the
+  gates and still lose to just holding.
+- **Worst calendar year and worst month** are shown for every strategy and for
+  the benchmark, so "smaller crash" is a number, not a claim.
+
 The leaderboard is `research/` on the results branch. A Telegram summary
 arrives after each run, every Saturday at 10:17am Pacific. "Nothing passed" is
 a real answer: it means none of these rules showed an edge that survives
 costs, unseen data and the number of ideas tried.
+
+One caution on reproducibility: Coinbase revises the last few weeks of its
+candles slightly. A rule sitting right at its threshold during a big move can
+flip in or out on a revision of a few cents, which can move an 8-year crypto
+result by a few percent a year between runs. So far, no verdict has been close
+enough to a pass mark for this to change it.
 
 ## Running it every night
 

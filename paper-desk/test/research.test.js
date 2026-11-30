@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normCdf, normInv, sharpe, cagr, maxDrawdown, moments, deflatedSharpe, expectedMaxSharpe, pbo } from '../src/research/stats.js';
-import { runDaily, benchmark } from '../src/research/backtest.js';
+import { runDaily, benchmark, holdOne } from '../src/research/backtest.js';
 import { makePanel } from '../src/research/history.js';
-import { dailyVariants, indicators } from '../src/research/strategies.js';
-import { walkForward, judge } from '../src/research/validate.js';
+import { dailyVariants, publishedVariants, indicators } from '../src/research/strategies.js';
+import { walkForward, judge, benchVerdict, worstPeriods } from '../src/research/validate.js';
+import { researchReport, researchPage } from '../src/research/run.js';
 import { simulateTrades } from '../src/research/intraday.js';
 
 /** A small deterministic random generator, so the tests never flake. */
@@ -176,4 +177,108 @@ test('intraday simulation: next-bar fill, stop, trail from earlier highs, time l
 
   const fees = simulateTrades(flat(60), scores(60), { ...params, feePct: 0.6 });
   assert.ok(Math.abs(fees[0].ret - (0.994 ** 2 - 1)) < 1e-9); // 1.2% round trip with nothing moving
+});
+
+test('verdict against just holding: validated, trade-off, no edge', () => {
+  // Fixed up-down patterns, so compounding is easy to reason about.
+  const pattern = (up, down) => Array.from({ length: 500 }, (_, i) => (i % 2 ? down : up));
+  const bench = pattern(0.02, -0.015); // grows 0.47% every two days, big swings
+  const better = bench.map((x) => x + 0.001); // more growth, same swings
+  const calmer = pattern(0.006, -0.004); // grows only 0.20% every two days, but far smaller swings
+  const worse = bench.map((x) => x - 0.003);
+  const v = (s, training = { strategy: s, bench }) => benchVerdict({ unseen: { strategy: s, bench }, training, periodsPerYear: 252 }).label;
+  assert.equal(v(better), 'VALIDATED');
+  assert.equal(v(calmer), 'TRADE-OFF');
+  assert.equal(v(worse), 'NO EDGE');
+  // Validated needs the training years too.
+  assert.equal(v(better, { strategy: worse, bench }), 'TRADE-OFF');
+  assert.equal(benchVerdict({ unseen: null, periodsPerYear: 252 }), null);
+});
+
+test('worst calendar year and month, with part years flagged', () => {
+  const dates = ['2020-01-02', '2020-03-02', '2020-03-03', '2021-06-01', '2022-12-30'];
+  const w = worstPeriods([0.01, -0.1, -0.1, 0.05, -0.02], dates);
+  assert.equal(w.month.label, '2020-03');
+  assert.ok(Math.abs(w.month.ret - (0.9 * 0.9 - 1)) < 1e-12);
+  assert.equal(w.year.label, '2020');
+  assert.ok(!w.year.partial);
+  assert.equal(worstPeriods([-0.5], ['2026-06-01']).year.partial, true);
+});
+
+test('buy and hold one asset starts the first day it trades', () => {
+  const bars = new Map([
+    ['A', [{ d: '2020-01-01', o: 100, c: 100 }, { d: '2020-01-02', o: 100, c: 110 }, { d: '2020-01-03', o: 110, c: 121 }]],
+    ['B', [{ d: '2020-01-01', o: 50, c: 50 }, { d: '2020-01-02', o: 50, c: 50 }, { d: '2020-01-03', o: 50, c: 50 }]],
+  ]);
+  const h = holdOne(makePanel(bars), 'A', { costRate: 0 });
+  assert.ok(Math.abs(h.returns[0] - 0.1) < 1e-12 && Math.abs(h.returns[1] - 0.1) < 1e-12);
+});
+
+test('published rules behave as their authors wrote them', () => {
+  // 400 trading days across month boundaries: SPY and EFA fall for the last 260 days, IEF rises.
+  const n = 400;
+  const day = (i) => new Date(Date.UTC(2020, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
+  const path = (f) => Array.from({ length: n }, (_, i) => f(i));
+  const series = {
+    SPY: path((i) => (i < 140 ? 100 + i : 240 - (i - 140) * 0.5)),
+    EFA: path((i) => (i < 140 ? 100 + i * 0.5 : 170 - (i - 140) * 0.4)),
+    IEF: path((i) => 100 + i * 0.05),
+    VNQ: path((i) => 100 + i * 0.1),
+    DBC: path((i) => 100 - i * 0.1),
+  };
+  const bars = new Map(Object.entries(series).map(([s, cs]) => [s, cs.map((c, i) => ({ d: day(i), o: i ? cs[i - 1] : c, c }))]));
+  const panel = makePanel(bars);
+  const vs = publishedVariants({ universe: 'etf', symbols: panel.symbols });
+  assert.deepEqual(vs.map((v) => v.family), ['as-published:faber-10-month', 'as-published:antonacci-gem', 'as-published:connors-rsi2-spy', 'as-published:golden-cross-spy', 'as-published:turtle-55-20']);
+  const byKey = Object.fromEntries(vs.map((v) => [v.family.split(':')[1], v]));
+
+  // Late in the decline, on a month start: Faber holds only what is above its 10-month average.
+  const faber = byKey['faber-10-month'].make(panel);
+  let t = n - 1;
+  while (panel.dates[t].slice(0, 7) === panel.dates[t - 1].slice(0, 7)) t--;
+  const fw = faber(t);
+  assert.deepEqual(Object.keys(fw).sort(), ['IEF', 'VNQ']);
+  assert.ok(Math.abs(fw.IEF - 0.2) < 1e-12);
+  assert.equal(faber(t + 1), null, 'only decides at a month start');
+
+  // Antonacci: US stocks down over 12 months, so bonds.
+  assert.deepEqual(byKey['antonacci-gem'].make(panel)(t), { IEF: 1 });
+
+  // Every published rule runs end to end without peeking or breaking.
+  for (const v of vs) {
+    const res = runDaily(panel, v.make(panel), { costRate: 0.0003 });
+    assert.ok(res.returns.every(Number.isFinite), v.family);
+  }
+  assert.deepEqual(publishedVariants({ universe: 'crypto', symbols: ['BTC-USD', 'ETH-USD'] }).map((v) => v.family), ['as-published:golden-cross-btc', 'as-published:turtle-55-20']);
+});
+
+test('an untuned rule has nothing to overfit, and the report shows the new verdicts', () => {
+  const r = rng(9);
+  const dates = Array.from({ length: 800 }, (_, i) => new Date(Date.UTC(2018, 0, 1) + i * 86_400_000).toISOString().slice(0, 10));
+  const one = [{ name: 'as-published:x', returns: dates.map(() => 0.001 + gauss(r) * 0.01), entries: dates.map(() => 1) }];
+  const bench = dates.map(() => 0.0005 + gauss(r) * 0.02);
+  const gates = { MIN_OOS_SHARPE: 0.5, MIN_WINDOWS_POSITIVE: 0.6, MIN_DSR: 0.95, MAX_PBO: 0.5, COST_STRESS: 2, MIN_OOS_TRADES: 30 };
+  const wf = walkForward({ dates, variants: one, isLen: 365, oosLen: 182 });
+  const j = judge({
+    wf, wfStress: wf, matrix: one.map((v) => v.returns), trials: 10, srVariance: 0.0001, periodsPerYear: 365, gates,
+    risk: { TARGET_PORTFOLIO_VOL: 0.12, KELLY_FRACTION: 0.25 },
+    benchmark: wf.dates.map((d) => bench[dates.indexOf(d)]),
+    training: { strategy: one[0].returns.slice(0, 365), bench: bench.slice(0, 365) },
+  });
+  const pboGate = j.gates.find((g) => g.gate === 'probability of overfitting');
+  assert.equal(pboGate.pass, true);
+  assert.match(pboGate.need, /as published/);
+  assert.ok(['VALIDATED', 'TRADE-OFF', 'NO EDGE'].includes(j.vsBenchmark.label));
+  assert.ok(j.worst.year && j.worst.month);
+  const res = {
+    ranAt: '2026-11-30T05:00:00.000Z', trials: 10, quick: false, universes: [{ universe: 'etf', label: 'ETFs', from: dates[0], to: dates.at(-1), days: 800, symbols: 1 }],
+    families: [{ universe: 'etf', label: 'ETFs', family: 'as-published:x', title: 'Rule X', source: 'Someone, 2000', published: true, benchName: 'SPY buy and hold', variants: 1, ...j }],
+    liveDeskRules: null,
+  };
+  const report = researchReport(res);
+  assert.match(report, /Rule X \[as published\] on ETFs/);
+  assert.match(report, /source: Someone, 2000/);
+  assert.match(report, /vs SPY buy and hold: (VALIDATED|TRADE-OFF|NO EDGE) \(unseen years: growth (yes|no), Sharpe (yes|no); training years/);
+  assert.match(report, /worst year \d{4}/);
+  assert.match(researchPage(res), /\| Rule X \*\(as published\)\* \| etf \|/);
 });

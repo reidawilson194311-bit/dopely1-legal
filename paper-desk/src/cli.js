@@ -356,7 +356,7 @@ async function research() {
     const passed = res.families.filter((f) => f.verdict === 'PASS');
     const lines = [
       `[RESEARCH] ${passed.length} of ${res.families.length} strategy families passed every gate (${res.trials} variants tried).`,
-      ...res.families.map((f) => `${f.verdict === 'PASS' ? '✅' : '·'} ${f.family} on ${f.universe}: ${(f.oos.cagr * 100).toFixed(1)}%/yr out of sample, Sharpe ${f.oos.sharpe.toFixed(2)}, ${f.gates.filter((g) => g.pass).length}/${f.gates.length} gates`),
+      ...res.families.map((f) => `${f.verdict === 'PASS' ? '✅' : '·'} ${f.title || f.family} on ${f.universe}: ${(f.oos.cagr * 100).toFixed(1)}%/yr unseen, Sharpe ${f.oos.sharpe.toFixed(2)}, ${f.gates.filter((g) => g.pass).length}/${f.gates.length} gates${f.vsBenchmark ? `, vs ${f.benchName}: ${f.vsBenchmark.label}` : ''}`),
     ];
     if (res.liveDeskRules) lines.push(`Live crypto desk settings on ${res.liveDeskRules.days} days of 5-min bars: ${res.liveDeskRules.trades} trades, ${(res.liveDeskRules.cagr * 100).toFixed(1)}%/yr.`);
     lines.push(passed.length ? 'Passes can move to paper trading.' : 'Nothing passed: no edge that survives costs, unseen data and the number of ideas tried.');
