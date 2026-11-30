@@ -29,3 +29,8 @@ jobs:
       # Every test is a pure function - no ffmpeg, no API keys, no fixtures on
       # disk - so there is nothing else to install.
       - run: npm test
+
+      # The paper desk is its own package with no dependencies. Its tests run
+      # on fake data sources and a fake clock: no network.
+      - run: npm test
+        working-directory: paper-desk
