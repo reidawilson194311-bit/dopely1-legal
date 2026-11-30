@@ -87,10 +87,10 @@ export function tune(db, nightId) {
   const bestChange = results.filter((r) => r.delta > 0).sort((a, b) => b.delta - a.delta)[0];
   out.push(
     bestChange
-      ? `4. suggestion: ${bestChange.label}, worth about ${money(bestChange.delta)} on this one night. One night is not evidence; look for the same answer several nights running.`
-      : '4. suggestion: none of these changes would have helped last night.',
+      ? `4. on this one night, ${bestChange.label} would have been worth about ${money(bestChange.delta)}. That is hindsight, not evidence.`
+      : '4. none of these changes would have helped last night.',
   );
-  out.push('5. nothing applied. Change settings.json, or /pass /stop /trail in Telegram.');
+  out.push('5. nothing applied. Settings stay frozen during the test: changing them after each night is how backtests fool people. A change has to pass the research desk first.');
   return out.join('\n');
 }
 

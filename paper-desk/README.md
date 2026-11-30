@@ -155,6 +155,55 @@ Settings are in `settings-crypto.json` and `settings-stocks.json`.
   before the close, and everything is sold 30 minutes before the close. Nothing
   is ever held overnight.
 
+## The research desk
+
+The three desks above test rules forward, one session at a time, which is
+slow: a week of sessions can't tell skill from luck. The research desk asks
+the same question of years of history first, with costs, and only a strategy
+that survives it should be paper-traded. It is the "Alpha Researcher → Quant
+Developer → Validator → Risk Manager" half of a one-person fund. Nothing in
+it trades.
+
+```bash
+npm run research              # crypto history (no key); ETFs too with the Alpaca keys
+npm run research -- --quick   # 3 coins and a month of 5-minute bars, to try it out
+```
+
+- **Hypotheses** (`src/research/strategies.js`) are written down before any
+  test, each with a small grid of settings: trend (above a 50/100/200-day
+  average, equal or volatility-sized), breakouts (20/55-day highs), momentum
+  rotation (hold the top 1 or 3 over 3/6/12 months, with or without an
+  "only if up" filter), and short-term mean reversion (RSI(2) dips in an
+  uptrend). They run on 12 crypto majors since 2017 and 20 US ETFs since 2016.
+  The live crypto desk's own rules are tested too, on 240 days of real
+  5-minute bars.
+- **The backtester** (`src/research/backtest.js`) decides at a day's close and
+  trades at the next open, so it can't use a price it couldn't have traded at.
+  It charges costs on every change in holdings (crypto 0.65% a side, ETFs
+  0.03%), lets holdings drift, never uses leverage, and earns nothing on cash.
+- **The Validator** (`src/research/validate.js`) has pass marks fixed in
+  `settings-research.json`. A family passes only if it clears every gate:
+  1. **Walk-forward, out of sample:** pick the best settings on two years, trade
+     them on the next six months it has never seen, then roll forward. The joined
+     unseen periods must have a Sharpe ratio of at least 0.5 after costs.
+  2. **Most windows up:** at least 60% of those six-month windows make money.
+  3. **Deflated Sharpe ≥ 0.95:** the result must beat what the luckiest of all the
+     variants tried would show with no skill at all (Bailey and López de Prado).
+     More variants raise this bar.
+  4. **Probability of overfitting ≤ 0.5:** the settings picked on the past must
+     do at least as well on unseen data as the typical setting (combinatorial
+     cross-validation).
+  5. **Double costs:** it must still make money with costs doubled.
+  6. **At least 30 trades** out of sample.
+- **The Risk Manager** sizes anything that passes: aim for 12% yearly
+  volatility, never more than a quarter of the Kelly bet, never leverage. It
+  also sets a 15% drawdown stop for when it trades.
+
+The leaderboard is `research/` on the results branch. A Telegram summary
+arrives after each run, every Saturday at 10:17am Pacific. "Nothing passed" is
+a real answer: it means none of these rules showed an edge that survives
+costs, unseen data and the number of ideas tried.
+
 ## Running it every night
 
 ### On GitHub, with nothing to install

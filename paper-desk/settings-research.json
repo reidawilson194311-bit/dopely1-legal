@@ -1,0 +1,35 @@
+{
+  "CRYPTO_SYMBOLS": ["BTC-USD", "ETH-USD", "LTC-USD", "BCH-USD", "XRP-USD", "SOL-USD", "ADA-USD",
+                     "LINK-USD", "DOGE-USD", "AVAX-USD", "XLM-USD", "DOT-USD"],
+  "CRYPTO_START": "2017-01-01",
+  "CRYPTO_COST_RATE": 0.0065,
+  "CRYPTO_TARGET_VOL": 0.6,
+
+  "ETF_SYMBOLS": ["SPY", "QQQ", "IWM", "DIA", "EFA", "EEM", "TLT", "IEF", "GLD", "DBC",
+                  "VNQ", "XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB"],
+  "ETF_START": "2016-01-01",
+  "ETF_COST_RATE": 0.0003,
+  "ETF_TARGET_VOL": 0.15,
+
+  "INTRADAY_SYMBOLS": ["BTC-USD", "ETH-USD", "SOL-USD"],
+  "INTRADAY_DAYS": 240,
+
+  "WF_IS_YEARS": 2,
+  "WF_OOS_MONTHS": 6,
+  "INTRADAY_WF_IS_DAYS": 90,
+  "INTRADAY_WF_OOS_DAYS": 30,
+
+  "GATES": {
+    "MIN_OOS_SHARPE": 0.5,
+    "MIN_WINDOWS_POSITIVE": 0.6,
+    "MIN_DSR": 0.95,
+    "MAX_PBO": 0.5,
+    "COST_STRESS": 2,
+    "MIN_OOS_TRADES": 30
+  },
+  "RISK": {
+    "TARGET_PORTFOLIO_VOL": 0.12,
+    "KELLY_FRACTION": 0.25,
+    "MAX_DRAWDOWN_STOP": 0.15
+  }
+}

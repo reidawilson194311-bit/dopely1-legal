@@ -13,6 +13,9 @@ import { scanSymbol, scoreSymbol, spreadBps } from './liquid/strategy.js';
 import { buildReport, nightSummary, resultsPage, resultsIndex, money, hhmm } from './report.js';
 import { tune } from './tune.js';
 import { telegram } from './telegram.js';
+import { runResearch, researchReport, researchPage } from './research/run.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { ROOT } from './settings.js';
 
 const MIN = 60_000;
 const args = process.argv.slice(2);
@@ -36,6 +39,10 @@ async function main() {
       return deskArg === 'meme' ? check() : checkLiquid(deskArg);
     case 'results-index':
       return resultsIndexCmd();
+    case 'research':
+      return research();
+    case 'research-page':
+      return console.log(researchPage(JSON.parse(readFileSync(args[1], 'utf8'))));
     case 'run':
       return run();
     case 'report':
@@ -67,7 +74,10 @@ async function main() {
   node src/cli.js results-index ROOT   the page that totals every desk
   npm run report [-- --night N] the report for the last (or Nth) night
   npm run tune   [-- --night N] which setting would have changed last night
-  npm run telegram              find your chat id and send a test message`);
+  npm run telegram              find your chat id and send a test message
+  npm run research              backtest every written-down strategy and put it through the Validator
+                  [--quick]     a few coins and a month of 5-minute bars, to try it out
+                  [--out DIR]   write report.txt and result.json there`);
   }
 }
 
@@ -318,6 +328,42 @@ function results() {
   console.log(resultsPage(nights, deskArg));
 }
 
+/**
+ * The research desk: history, every variant with costs, the Validator.
+ * Stocks are skipped when there are no Alpaca keys. Telegram gets the verdicts.
+ */
+async function research() {
+  const R = JSON.parse(readFileSync(join(ROOT, 'settings-research.json'), 'utf8'));
+  const skipStocks = Boolean(flag('skip-stocks')) || !e.alpacaKeyId || !e.alpacaSecret;
+  if (skipStocks && !flag('skip-stocks')) console.log('no Alpaca keys: ETFs skipped, crypto only');
+  const res = await runResearch({
+    settings: R,
+    liveCrypto: deskSettings('crypto'),
+    e,
+    skipStocks,
+    skipIntraday: Boolean(flag('skip-intraday')),
+    quick: Boolean(flag('quick')),
+  });
+  const report = researchReport(res);
+  console.log(`\n${report}`);
+  const out = flag('out');
+  if (out && out !== true) {
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, 'report.txt'), report + '\n');
+    writeFileSync(join(out, 'result.json'), JSON.stringify(res, null, 1));
+  }
+  if (e.telegramToken && e.telegramChatId) {
+    const passed = res.families.filter((f) => f.verdict === 'PASS');
+    const lines = [
+      `[RESEARCH] ${passed.length} of ${res.families.length} strategy families passed every gate (${res.trials} variants tried).`,
+      ...res.families.map((f) => `${f.verdict === 'PASS' ? '✅' : '·'} ${f.family} on ${f.universe}: ${(f.oos.cagr * 100).toFixed(1)}%/yr out of sample, Sharpe ${f.oos.sharpe.toFixed(2)}, ${f.gates.filter((g) => g.pass).length}/${f.gates.length} gates`),
+    ];
+    if (res.liveDeskRules) lines.push(`Live crypto desk settings on ${res.liveDeskRules.days} days of 5-min bars: ${res.liveDeskRules.trades} trades, ${(res.liveDeskRules.cagr * 100).toFixed(1)}%/yr.`);
+    lines.push(passed.length ? 'Passes can move to paper trading.' : 'Nothing passed: no edge that survives costs, unseen data and the number of ideas tried.');
+    await telegram({ token: e.telegramToken, chatId: e.telegramChatId }).send(lines.join('\n')).catch((err) => console.log(`telegram: ${err.message}`));
+  }
+}
+
 /** The front page of the results branch: one line of totals per desk. */
 function resultsIndexCmd() {
   const root = args[1];
@@ -329,7 +375,7 @@ function resultsIndexCmd() {
       : [];
     return { name, nights };
   });
-  console.log(resultsIndex(desks));
+  console.log(resultsIndex(desks, { research: existsSync(join(root, 'research')) }));
 }
 
 function lastNight(db) {
