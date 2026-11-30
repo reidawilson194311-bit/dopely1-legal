@@ -49,7 +49,7 @@ function fakeAlpaca({ isOpen = true, positions = [], shortable = true } = {}) {
   return { calls, restore: () => (globalThis.fetch = real) };
 }
 
-const R = { MULTI_ASSET_SYMBOLS: ['SPY', 'TLT', 'GLD', 'IEF'], TREND_TARGET_VOL: 0.1, TREND_CAPITAL_FRACTION: 1, TREND_MIN_TRADE_FRACTION: 0.005 };
+const R = { MULTI_ASSET_SYMBOLS: ['SPY', 'TLT', 'GLD', 'IEF'], NO_SHORT: [], TREND_TARGET_VOL: 0.1, TREND_CAPITAL_FRACTION: 1, TREND_MIN_TRADE_FRACTION: 0.005 };
 const e = { alpacaKeyId: 'PK', alpacaSecret: 'S' };
 const NOW = Date.parse('2026-11-30T15:20:00Z');
 
@@ -66,7 +66,7 @@ test('rebalance: long the risers, short the faller, flip a wrong-way position, o
     assert.ok(!posts.some((b) => b.symbol === 'AAPL'));
     assert.ok(posts.every((b) => b.type === 'market' && b.time_in_force === 'day'));
     assert.equal(r.history.at(-1).equity, 100500);
-    assert.match(trendMessage(r, null), /^\[TREND\] weekly rebalance, PAPER: \d long, \d short/);
+    assert.match(trendMessage(r, null), /^\[TREND\] monthly rebalance, PAPER: \d long, \d short/);
   } finally {
     f.restore();
   }
@@ -80,6 +80,8 @@ test('rebalance: dry run sends nothing; closed market skips; unshortable goes fl
     assert.ok(r.orders.every((o) => o.status === 'dry run'));
     assert.equal(r.targetQty.TLT, undefined);
     assert.match(r.notes[0], /TLT: wanted short, but Alpaca cannot short it/);
+    assert.equal(r.weights.TLT, 0, 'the report shows what is actually held');
+    assert.match(trendMessage(r, null), /PAPER: \d long, 0 short/);
   } finally {
     f.restore();
   }
@@ -88,6 +90,20 @@ test('rebalance: dry run sends nothing; closed market skips; unshortable goes fl
     const r = await rebalanceTrend({ settings: R, e, now: NOW, log: () => {} });
     assert.equal(r.skipReason, 'market closed');
     assert.equal(trendMessage(r), '[TREND] no rebalance: market closed.');
+  } finally {
+    f.restore();
+  }
+  // Already rebalanced this month: a status line, no orders.
+  f = fakeAlpaca();
+  try {
+    const r = await rebalanceTrend({ settings: R, e, now: NOW, lastRebalance: { at: '2026-11-02T15:20:00Z' }, log: () => {} });
+    assert.equal(r.skipReason, 'holding until the first Monday of next month');
+    assert.equal(f.calls.filter((c) => c.method === 'POST').length, 0);
+    assert.equal(trendMessage(r), '[TREND] no rebalance: holding until the first Monday of next month. Paper equity $100,000.');
+    const forced = await rebalanceTrend({ settings: R, e, now: NOW, lastRebalance: { at: '2026-11-02T15:20:00Z' }, force: true, log: () => {} });
+    assert.ok(forced.orders.length > 0, 'force rebalances anyway');
+    const newMonth = await rebalanceTrend({ settings: R, e, now: NOW, lastRebalance: { at: '2026-10-05T14:20:00Z' }, log: () => {} });
+    assert.ok(!newMonth.skipReason, 'a new month rebalances');
   } finally {
     f.restore();
   }

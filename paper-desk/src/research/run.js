@@ -90,7 +90,7 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
     log(`${u.label}: ${u.panel.symbols.length} symbols, ${u.panel.dates.length} days (${u.panel.dates[0]} to ${u.panel.dates.at(-1)})`);
     const variants =
       u.universe === 'multi-asset'
-        ? multiAssetVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear })
+        ? multiAssetVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear, noShort: R.NO_SHORT || [] })
         : [
             ...dailyVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear, targetVol: u.targetVol }),
             ...publishedVariants({ universe: u.universe, symbols: u.panel.symbols }),

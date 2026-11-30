@@ -327,13 +327,15 @@ export function portfolioVol(weights, panel, t, n, periodsPerYear) {
  * no leverage, so with low-volatility bonds in the mix it usually runs under
  * the target. Sharpe ratios are unaffected by that; returns are smaller.
  */
-export function trendTargets(panel, ind, t, { longShort, targetVol, periodsPerYear }) {
+export function trendTargets(panel, ind, t, { longShort, targetVol, periodsPerYear, noShort = [] }) {
   const raw = {};
   for (const s of panel.symbols) {
     const c = panel.close[s];
     if (c[t] == null || t < 252 || c[t - 252] == null) continue;
     const signal = [21, 63, 252].reduce((a, n) => a + Math.sign(ind.ret(s, n, t) ?? 0), 0) / 3;
-    const side = longShort ? signal : Math.max(0, signal);
+    // Some funds cannot be borrowed to short (on Alpaca: most currency and foreign-bond
+    // trusts); they can only be long or flat, here exactly as on the paper account.
+    const side = longShort && !noShort.includes(s) ? signal : Math.max(0, signal);
     const vol = ind.vol(s, 60, t, periodsPerYear);
     if (!side || !vol) continue;
     raw[s] = side / vol;
@@ -345,7 +347,7 @@ export function trendTargets(panel, ind, t, { longShort, targetVol, periodsPerYe
   return Object.fromEntries(Object.entries(raw).map(([s, x]) => [s, x * k]));
 }
 
-export function multiAssetVariants({ universe, periodsPerYear }) {
+export function multiAssetVariants({ universe, periodsPerYear, noShort = [] }) {
   if (universe !== 'multi-asset') return [];
   const out = [];
   const make = (cfg) => (panel) => {
@@ -354,19 +356,20 @@ export function multiAssetVariants({ universe, periodsPerYear }) {
     return (t) => {
       if (t < 252 || t - last < cfg.rebalanceDays) return null;
       last = t;
-      return trendTargets(panel, ind, t, { ...cfg, periodsPerYear });
+      return trendTargets(panel, ind, t, { ...cfg, periodsPerYear, noShort });
     };
   };
-  // As the papers describe it: long/short, weekly, 10% volatility target.
+  // As the papers describe it: long/short, rebalanced monthly (Hurst et al.
+  // work from monthly returns), 10% volatility target.
   out.push({
     family: 'as-published:diversified-trend',
     name: 'as-published:diversified-trend',
     title: 'Diversified trend following, long/short, 10% vol target',
     source: 'Hurst, Ooi and Pedersen, A Century of Evidence on Trend-Following Investing, 2017',
     published: true,
-    params: { longShort: true, rebalanceDays: 5, targetVol: 0.1 },
+    params: { longShort: true, rebalanceDays: 21, targetVol: 0.1 },
     universe,
-    make: make({ longShort: true, rebalanceDays: 5, targetVol: 0.1 }),
+    make: make({ longShort: true, rebalanceDays: 21, targetVol: 0.1 }),
   });
   // A small grid around it: long-only versus long/short, weekly versus monthly.
   for (const longShort of [true, false]) {

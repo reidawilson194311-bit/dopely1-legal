@@ -9,9 +9,12 @@ import { limiter, SourceError } from '../sources.js';
  * exactly the research desk's trendTargets, so what is traded is what was
  * tested.
  *
- * Once a week it reads daily bars up to the last finished trading day,
- * works out target weights, and moves the Alpaca PAPER account toward them
- * with market orders in whole shares. The trading URL is hard-wired to the
+ * It is checked every Monday and rebalances on the first one of each month
+ * (Hurst et al. work from monthly data; weekly re-sizing churned about the
+ * whole book every month, which the turnover research says costs too much).
+ * It reads daily bars up to the last finished trading day, works out target
+ * weights, and moves the Alpaca PAPER account toward them with market orders
+ * in whole shares. The trading URL is hard-wired to the
  * paper endpoint: this code cannot reach a live account.
  */
 const PAPER_URL = 'https://paper-api.alpaca.markets';
@@ -42,6 +45,7 @@ export function paperAccount({ keyId, secret, gapMs = 320 }) {
 
 /** New York's date for a time, 'YYYY-MM-DD'. */
 const nyDate = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ms));
+const nyMonth = (ms) => nyDate(ms).slice(0, 7);
 
 /**
  * Orders that move current holdings to target share counts. A position that
@@ -76,11 +80,16 @@ export function planOrders({ targetQty, currentQty, prices, minTradeUsd }) {
   return { orders, skipped };
 }
 
-export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun = false, now = Date.now() }) {
+export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun = false, force = false, lastRebalance = null, now = Date.now() }) {
   const acct = paperAccount({ keyId: e.alpacaKeyId, secret: e.alpacaSecret });
   const clock = await acct.clock();
   if (!clock.is_open && !dryRun) {
     return { skipReason: 'market closed', at: new Date(now).toISOString() };
+  }
+  // Once a month: a weekly check between rebalances just reports where things stand.
+  if (!force && !dryRun && lastRebalance && nyMonth(Date.parse(lastRebalance.at)) === nyMonth(now)) {
+    const account = await acct.account();
+    return { skipReason: 'holding until the first Monday of next month', at: new Date(now).toISOString(), equity: Number(account.equity) };
   }
 
   // Daily bars up to the last FINISHED trading day: today's bar is still forming.
@@ -90,7 +99,7 @@ export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun
   for (const [s, list] of bars) bars.set(s, list.filter((b) => b.d < today));
   const panel = makePanel(bars);
   const t = panel.dates.length - 1;
-  const weights = trendTargets(panel, indicators(panel), t, { longShort: true, targetVol: R.TREND_TARGET_VOL, periodsPerYear: 252 });
+  const weights = trendTargets(panel, indicators(panel), t, { longShort: true, targetVol: R.TREND_TARGET_VOL, periodsPerYear: 252, noShort: R.NO_SHORT || [] });
 
   const account = await acct.account();
   const equity = Number(account.equity);
@@ -110,8 +119,9 @@ export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun
     if (w < 0) {
       const a = await acct.asset(s).catch(() => null);
       if (!a?.shortable) {
-        notes.push(`${s}: wanted short, but Alpaca cannot short it, so flat instead`);
+        notes.push(`${s}: wanted short, but Alpaca cannot short it, so flat instead (add it to NO_SHORT so the research matches)`);
         w = 0;
+        weights[s] = 0; // report what is actually held
       }
     }
     const q = Math.trunc((w * capital) / price);
@@ -196,13 +206,13 @@ export function trendPerformance(rebalances) {
 }
 
 export function trendMessage(r, perf) {
-  if (r.skipReason) return `[TREND] no rebalance: ${r.skipReason}.`;
-  const sorted = Object.entries(r.weights).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  if (r.skipReason) return `[TREND] no rebalance: ${r.skipReason}.${r.equity ? ` Paper equity $${Math.round(r.equity).toLocaleString('en-US')}.` : ''}`;
+  const sorted = Object.entries(r.weights).filter(([, w]) => w !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const longs = sorted.filter(([, w]) => w > 0).length;
   const shorts = sorted.filter(([, w]) => w < 0).length;
   const top = sorted.slice(0, 5).map(([s, w]) => `${w > 0 ? 'long' : 'short'} ${s} ${Math.round(Math.abs(w) * 100)}%`).join(', ');
   const lines = [
-    `[TREND] weekly rebalance${r.dryRun ? ' (dry run, nothing sent)' : ''}, PAPER: ${longs} long, ${shorts} short, gross ${Math.round(r.gross * 100)}% of the book.`,
+    `[TREND] monthly rebalance${r.dryRun ? ' (dry run, nothing sent)' : ''}, PAPER: ${longs} long, ${shorts} short, gross ${Math.round(r.gross * 100)}% of the book.`,
     `Biggest: ${top || 'none'}.`,
     `${r.orders.length} orders${r.orders.some((o) => o.status?.startsWith('failed')) ? ` (${r.orders.filter((o) => o.status?.startsWith('failed')).length} failed)` : ''}, ${r.skipped.length} small changes skipped. Equity $${Math.round(r.equity).toLocaleString('en-US')}.`,
   ];
@@ -221,7 +231,7 @@ export function trendPage(rebalances) {
   return [
     '# Trend desk (evidence-backed, paper)',
     '',
-    'Diversified trend following as the long-run research describes it (Hurst, Ooi & Pedersen 2017): every market is long or short by the average sign of its 1-, 3- and 12-month returns, sized by its own risk, with the book aimed at 10% volatility and no leverage. 23 ETFs across stock indices, bonds, commodities and currencies. Rebalanced weekly on an Alpaca **paper** account, with pretend money.',
+    'Diversified trend following as the long-run research describes it (Hurst, Ooi & Pedersen 2017): every market is long or short by the average sign of its 1-, 3- and 12-month returns, sized by its own risk, with the book aimed at 10% volatility and no leverage. 23 ETFs across stock indices, bonds, commodities and currencies. Rebalanced on the first Monday of each month on an Alpaca **paper** account, with pretend money; funds Alpaca cannot short are long or flat only.',
     '',
     perf
       ? `**Since ${perf.start} (${perf.weeks} rebalance${perf.weeks === 1 ? '' : 's'}): ${pct(perf.ret)}, worst dip ${pct(perf.worst)}. Same days: SPY ${pct(perf.spy)}, 60/40 ${pct(perf.sixtyForty)}.**`
@@ -229,7 +239,7 @@ export function trendPage(rebalances) {
     '',
     'Weeks prove little. The research says this design earns its keep over years and in crises, and is often flat or down in between. The research desk keeps re-testing it on history every Saturday.',
     '',
-    '| Week | Equity | Long / short | Gross | Biggest positions | Orders |',
+    '| Rebalance | Equity | Long / short | Gross | Biggest positions | Orders |',
     '|---|---|---|---|---|---|',
     ...rows,
   ].join('\n');
