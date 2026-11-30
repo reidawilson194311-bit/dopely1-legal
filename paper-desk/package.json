@@ -1,0 +1,18 @@
+{
+  "name": "paper-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Paper-only Solana memecoin desk: Scanner, Analyst, Executor, Risk. Real market data, simulated fills with fees. No wallet, no money.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "check": "node --disable-warning=ExperimentalWarning src/cli.js check",
+    "desk": "node --disable-warning=ExperimentalWarning src/cli.js run",
+    "report": "node --disable-warning=ExperimentalWarning src/cli.js report",
+    "tune": "node --disable-warning=ExperimentalWarning src/cli.js tune",
+    "telegram": "node --disable-warning=ExperimentalWarning src/cli.js telegram",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}

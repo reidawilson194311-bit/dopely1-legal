@@ -1,0 +1,47 @@
+{
+  "START_STACK_USD": 68,
+  "NIGHT_WINDOW": "23:45-06:30",
+  "REPORT_GRACE_MIN": 30,
+  "WARMUP_MIN": 60,
+
+  "MIN_LIQ_USD": 35000,
+  "MAX_TOP10_PCT": 20,
+  "ANALYST_PASS": 74,
+
+  "POSITION_PCT": 22,
+  "MAX_OPEN": 1,
+  "MAX_LIQ_SHARE": 2,
+  "MIN_TICKET_USD": 1,
+  "SLIPPAGE_BPS": 200,
+
+  "STOP_PCT": -7,
+  "TRAIL_PCT": 12,
+  "COOLDOWN_STOPS": 4,
+  "COOLDOWN_MIN": 15,
+  "GOAL_X": 40,
+
+  "FEE_BANDS": [
+    { "below": 5, "flatUsd": 0.1 },
+    { "below": 47.5, "pct": 2 },
+    { "below": 190, "flatUsd": 0.95 },
+    { "below": null, "pct": 0.5 }
+  ],
+  "NETWORK_FEE_USD": 0.01,
+  "EXTRA_SLIPPAGE_BPS": 50,
+  "NO_ROUTE_WRITE_OFF_MIN": 30,
+
+  "HOLDERS_SOURCE": "auto",
+  "HOLDERS_CACHE_MIN": 10,
+
+  "FEED_POLL_SEC": 30,
+  "FEED_PAGES": 2,
+  "SCAN_EVERY_SEC": 15,
+  "SCAN_MAX_MINTS": 300,
+  "RISK_POLL_SEC": 5,
+  "RECHECK_YOUNG_MIN": 5,
+  "RECHECK_OLD_MIN": 15,
+  "YOUNG_MIN": 60,
+  "WATCH_MAX_MIN": 360,
+  "WATCH_DROP_LIQ_USD": 1000,
+  "WATCH_DROP_AFTER_MIN": 30
+}
