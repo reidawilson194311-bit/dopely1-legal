@@ -97,3 +97,61 @@ function tally(values) {
   for (const v of values) if (v) m.set(v, (m.get(v) || 0) + 1);
   return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
+
+/** One night's headline numbers, for the results page. Read from the db like everything else. */
+export function nightSummary(db, nightId) {
+  const n = db.prepare('SELECT * FROM nights WHERE id = ?').get(nightId);
+  const one = (sql) => db.prepare(sql).get(nightId);
+  const t = one(
+    `SELECT COUNT(*) AS trades,
+            SUM(CASE WHEN status = 'closed' AND pnl_usd > 0 THEN 1 ELSE 0 END) AS green,
+            SUM(CASE WHEN status = 'closed' AND pnl_usd <= 0 THEN 1 ELSE 0 END) AS red,
+            COALESCE(SUM(buy_fee_usd + COALESCE(sell_fee_usd, 0)), 0) AS fees,
+            COALESCE(SUM(CASE WHEN status = 'closed' THEN pnl_usd ELSE 0 END), 0) AS pnl
+     FROM trades WHERE night_id = ?`,
+  );
+  const final = n.final_stack ?? Math.round((n.start_stack + t.pnl) * 100) / 100;
+  return {
+    date: new Date(n.window_start).toISOString().slice(0, 10),
+    from: new Date(n.window_start).toISOString().slice(11, 16),
+    to: new Date(n.window_end).toISOString().slice(11, 16),
+    finished: Boolean(n.ended_at),
+    holders: n.holders_source,
+    start: n.start_stack,
+    final,
+    trades: t.trades,
+    green: t.green || 0,
+    red: t.red || 0,
+    fees: Math.round(t.fees * 100) / 100,
+    pools: one('SELECT COUNT(*) AS c FROM pools WHERE night_id = ?').c,
+    scored: one('SELECT COUNT(DISTINCT mint) AS c FROM scores WHERE night_id = ?').c,
+    sourceOutages: one("SELECT COUNT(*) AS c FROM events WHERE night_id = ? AND kind = 'source' AND msg LIKE '%(3 in a row)%'").c,
+  };
+}
+
+/** The results page: a row a night and the running total. Unfinished nights are listed but not totalled. */
+export function resultsPage(nights) {
+  const done = nights.filter((x) => x.finished);
+  const totalIn = done.reduce((a, x) => a + x.start, 0);
+  const totalOut = done.reduce((a, x) => a + x.final, 0);
+  const fees = done.reduce((a, x) => a + x.fees, 0);
+  const up = done.filter((x) => x.final > x.start).length;
+  const rows = nights.map((x) => {
+    const notes = [!x.finished && 'did not finish', x.sourceOutages && `source down ${x.sourceOutages}x`].filter(Boolean).join(', ');
+    return `| ${x.file} | ${x.from}-${x.to} | ${money(x.start)} | ${money(x.final)} | ${(x.final / x.start).toFixed(2)}x | ${x.trades} | ${x.green} / ${x.red} | ${money(x.fees)} | ${x.pools.toLocaleString('en-US')} | ${notes} |`;
+  });
+  return [
+    '# Paper desk results',
+    '',
+    'Paper trading only: no wallet and no real money. Every night starts fresh at the same stack.',
+    'Times are UTC. Each night has its full report and tuning notes in `nights/`.',
+    '',
+    done.length
+      ? `**${done.length} night${done.length === 1 ? '' : 's'}: ${money(totalIn)} in, ${money(totalOut)} out, ${(totalOut / totalIn).toFixed(2)}x. ${up} of ${done.length} finished above their start. Fees paid ${money(fees)}.**`
+      : '**No finished nights yet.**',
+    '',
+    '| Night | Entries (UTC) | Start | Final | x | Trades | Green / Red | Fees | Pools | Notes |',
+    '|---|---|---|---|---|---|---|---|---|---|',
+    ...rows,
+  ].join('\n');
+}

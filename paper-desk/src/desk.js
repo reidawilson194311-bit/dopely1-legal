@@ -582,26 +582,33 @@ export class Desk {
     let done;
     const finished = new Promise((r) => (done = r));
     const timers = [];
-    const every = (sec, fn) => {
-      let busy = false;
+    const busy = new Set();
+    let closing = false;
+    const every = (name, sec, fn) => {
       const tick = async () => {
-        if (busy || !this.night) return;
-        busy = true;
+        if (busy.has(name) || !this.night || (closing && name !== 'chief')) return;
+        busy.add(name);
         try {
           await fn();
         } catch (err) {
           this.log(`${hhmm(this.now())} [error] ${err.stack || err.message}`);
         } finally {
-          busy = false;
+          busy.delete(name);
         }
       };
       tick();
       timers.push(setInterval(tick, sec * 1000));
     };
-    every(s.FEED_POLL_SEC, () => this.pollFeed());
-    every(s.SCAN_EVERY_SEC, () => this.scanDue());
-    every(s.RISK_POLL_SEC, () => this.riskTick());
-    every(10, async () => {
+    every('feed', s.FEED_POLL_SEC, () => this.pollFeed());
+    every('scan', s.SCAN_EVERY_SEC, () => this.scanDue());
+    every('risk', s.RISK_POLL_SEC, () => this.riskTick());
+    every('chief', 10, async () => {
+      if (this.now() >= this.night.reportAt) {
+        // Let every seat finish what it is doing first, so nothing touches the
+        // night after the report, and no trade is closed by Risk and the bell at once.
+        closing = true;
+        while (busy.size > 1) await new Promise((r) => setTimeout(r, 200));
+      }
       const report = await this.chiefTick();
       if (report) done(report);
     });

@@ -7,7 +7,8 @@ import { Desk, windowAround, coinAgeMin } from './desk.js';
 import { scanCoin } from './seats/scanner.js';
 import { scoreCoin } from './seats/analyst.js';
 import { sizeTicket, paperBuy, paperSell } from './seats/executor.js';
-import { buildReport, money, hhmm } from './report.js';
+import { readdirSync, readFileSync } from 'node:fs';
+import { buildReport, nightSummary, resultsPage, money, hhmm } from './report.js';
 import { tune } from './tune.js';
 import { telegram } from './telegram.js';
 
@@ -36,6 +37,10 @@ async function main() {
       return tuneCmd();
     case 'telegram':
       return telegramSetup();
+    case 'night-json':
+      return nightJson();
+    case 'results':
+      return results();
     default:
       console.log(`paper desk. Real market data, simulated fills, no wallet.
 
@@ -44,6 +49,9 @@ async function main() {
   npm run desk                  run every night in NIGHT_WINDOW, report after each
   npm run desk -- --hours 2     one session starting now, report REPORT_GRACE_MIN after it
                   [--grace 5]   ...or this many minutes after it
+                  [--warmup 40] watch this many minutes before entries open
+  node src/cli.js night-json    the last night as one line of JSON
+  node src/cli.js results DIR   a results page from a folder of night-json files
   npm run report [-- --night N] the report for the last (or Nth) night
   npm run tune   [-- --night N] which setting would have changed last night
   npm run telegram              find your chat id and send a test message`);
@@ -155,15 +163,19 @@ async function run() {
 
   if (hours !== undefined) {
     const h = Number(hours);
-    if (!(h > 0)) throw new Error('--hours needs a number, e.g. --hours 2');
-    const start = Date.now();
-    const end = start + h * 3_600_000;
+    const warmup = flag('warmup') !== undefined ? Number(flag('warmup')) : 0;
     const grace = flag('grace') !== undefined ? Number(flag('grace')) : settings.REPORT_GRACE_MIN;
+    if (!(h > 0)) throw new Error('--hours needs a number, e.g. --hours 2');
+    if (!(warmup >= 0) || !(grace >= 0)) throw new Error('--warmup and --grace need minutes, e.g. --warmup 40');
+    // The feed starts now; entries open after the warmup, once the watchlist has coins old enough to score.
+    const start = Date.now() + warmup * MIN;
+    const end = start + h * 3_600_000;
     desk.startNight({ windowStart: start, windowEnd: end, reportAt: end + grace * MIN });
-    console.log('one session. Coins need time to age into the Analyst window, so the first hour is mostly watching.');
+    if (!warmup) console.log('one session. Coins need time to age into the Analyst window, so the first hour is mostly watching.');
     await desk.runNight();
     stopping = true;
-    return;
+    // A Telegram long-poll can still be open; nothing is left to wait for.
+    process.exit(process.exitCode ?? 0);
   }
 
   for (;;) {
@@ -178,6 +190,29 @@ async function run() {
     }
     await desk.runNight();
   }
+}
+
+/** The last night as one JSON line, for the results branch. Exits 1 when there is no night. */
+function nightJson() {
+  const db = openDb(e.dbPath);
+  const id = lastNight(db);
+  if (!id) {
+    console.error('no nights in the db');
+    process.exitCode = 1;
+    return;
+  }
+  console.log(JSON.stringify(nightSummary(db, id)));
+}
+
+/** A results page from every night-json file in a folder: one row a night, then the totals. */
+function results() {
+  const dir = args[1];
+  if (!dir) throw new Error('usage: results DIR');
+  const nights = readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => ({ file: f.replace(/\.json$/, ''), ...JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
+  console.log(resultsPage(nights));
 }
 
 function lastNight(db) {

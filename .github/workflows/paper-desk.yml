@@ -1,0 +1,87 @@
+name: paper desk
+
+# Paper trading only: no wallet and nothing that can move money. Each run is
+# one fresh night. It watches new Solana pools, trades on paper at real quotes
+# with fees, writes the report to the run summary, and commits it to the
+# paper-desk-results branch, whose README totals every night so far.
+#
+# Optional repository secrets:
+#   SOLANA_RPC_URL                       exact holder checks (Helius free plan works)
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID alerts and the report on your phone
+
+on:
+  schedule:
+    # 23:17 UTC: 40 minutes of watching, entries until about 04:42 UTC, report
+    # about 04:52. Off the hour, because scheduled runs on the hour start late.
+    - cron: '17 23 * * *'
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: 'Hours with entries open. Warmup + hours + 10 minutes must fit in 5h45m.'
+        default: '4.75'
+      warmup:
+        description: 'Minutes of watching before entries open'
+        default: '40'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-desk
+  cancel-in-progress: false
+
+jobs:
+  night:
+    runs-on: ubuntu-latest
+    # GitHub stops every job at 6 hours.
+    timeout-minutes: 358
+    defaults:
+      run:
+        working-directory: paper-desk
+    env:
+      SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check every data source answers
+        run: npm run check -- --trending --n 10 || true
+
+      - name: Run one night on paper
+        # Leaves time for the report steps even if the night overruns.
+        timeout-minutes: 345
+        env:
+          HOURS: ${{ inputs.hours || '4.75' }}
+          WARMUP: ${{ inputs.warmup || '40' }}
+        run: node --disable-warning=ExperimentalWarning src/cli.js run --hours "$HOURS" --warmup "$WARMUP" --grace 10
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo '```'
+            npm run --silent report
+            echo
+            npm run --silent tune
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the report to the paper-desk-results branch
+        if: always()
+        env:
+          RUN_LABEL: run${{ github.run_number }}
+        run: bash ci/save-results.sh
+
+      - name: Keep the full database for 30 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-desk-db-${{ github.run_number }}
+          path: paper-desk/data/
+          retention-days: 30
+          if-no-files-found: ignore
