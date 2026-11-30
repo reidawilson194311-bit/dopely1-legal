@@ -1,0 +1,2348 @@
+{
+ "ranAt": "2026-11-30T05:35:53.516Z",
+ "minutes": 2,
+ "quick": false,
+ "trials": 96,
+ "etfFeed": "sip",
+ "universes": [
+  {
+   "universe": "crypto",
+   "label": "crypto majors (Coinbase)",
+   "from": "2017-01-01",
+   "to": "2026-11-29",
+   "days": 3620,
+   "symbols": 12
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "from": "2016-01-04",
+   "to": "2026-11-27",
+   "days": 2742,
+   "symbols": 20
+  },
+  {
+   "universe": "multi-asset",
+   "label": "multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca)",
+   "from": "2016-01-04",
+   "to": "2026-11-27",
+   "days": 2742,
+   "symbols": 23
+  },
+  {
+   "universe": "crypto-5m",
+   "label": "crypto desk rules on 5-minute bars (BTC-USD, ETH-USD, SOL-USD)",
+   "from": "2026-04-04",
+   "to": "2026-11-30",
+   "days": 241,
+   "symbols": null
+  }
+ ],
+ "families": [
+  {
+   "universe": "multi-asset",
+   "label": "multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca)",
+   "family": "blend:trend+momentum+hold",
+   "evidence": {
+    "tier": "strong",
+    "why": "combining low-correlation premia (Asness, Moskowitz & Pedersen 2013)"
+   },
+   "title": "Blend: diversified trend + cross-asset momentum + SPY, equal risk",
+   "source": "Asness, Moskowitz and Pedersen, Value and Momentum Everywhere, 2013 (combining premia)",
+   "published": true,
+   "benchName": "60% SPY / 40% IEF, rebalanced monthly",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.6171402545544651,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.6666666666666666,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.19818265175677563,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.024936964085756852,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 1548,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.6487263180327332,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.41961000650846714,
+    "cagr": 0.04026018442823731,
+    "sharpe": 0.6171402545544651,
+    "maxDrawdown": -0.11191201775118187,
+    "trades": 1548,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.08650880553300411,
+    "sharpe": 0.7950042066132467,
+    "maxDrawdown": -0.21185425459822682,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.16652103661504158
+     },
+     "month": {
+      "label": "2022-09",
+      "ret": -0.07446500581200732
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": true,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2018",
+     "ret": -0.059951100935270674
+    },
+    "month": {
+     "label": "2020-09",
+     "ret": -0.034857411840342745
+    }
+   },
+   "turnover": 0.6487263180327332,
+   "precision": {
+    "low": -0.10061349867284286,
+    "high": 1.334894007781773,
+    "years": 8.876984126984127,
+    "yearsNeeded": 12.007390560263396
+   },
+   "dsr": {
+    "dsr": 0.19818265175677563,
+    "sr": 0.038876181847576456,
+    "sr0": 0.05713492769692745
+   },
+   "mostPicked": "blend:trend+momentum+hold",
+   "sizing": null
+  },
+  {
+   "universe": "multi-asset",
+   "label": "multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca)",
+   "family": "as-published:diversified-trend",
+   "evidence": {
+    "tier": "strong",
+    "why": "profitable in every decade since 1880 across 67 markets (Hurst, Ooi & Pedersen 2017)"
+   },
+   "title": "Diversified trend following, long/short, 10% vol target",
+   "source": "Hurst, Ooi and Pedersen, A Century of Evidence on Trend-Following Investing, 2017",
+   "published": true,
+   "benchName": "60% SPY / 40% IEF, rebalanced monthly",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": -0.16355481355936527,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.3333333333333333,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.0006921572925797093,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": -0.03272651788725223,
+     "need": "yearly return > 0",
+     "pass": false
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 1476,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.977056827368771,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": -0.08909635542642913,
+    "cagr": -0.010457309772123224,
+    "sharpe": -0.16355481355936527,
+    "maxDrawdown": -0.21625870073155862,
+    "trades": 1476,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.08650880553300411,
+    "sharpe": 0.7950042066132467,
+    "maxDrawdown": -0.21185425459822682,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.16652103661504158
+     },
+     "month": {
+      "label": "2022-09",
+      "ret": -0.07446500581200732
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2023",
+     "ret": -0.0996612959181089
+    },
+    "month": {
+     "label": "2022-11",
+     "ret": -0.05900057846317186
+    }
+   },
+   "turnover": 0.977056827368771,
+   "precision": {
+    "low": -0.825784219839231,
+    "high": 0.4986745927205004,
+    "years": 8.876984126984127,
+    "yearsNeeded": null
+   },
+   "dsr": {
+    "dsr": 0.0006921572925797093,
+    "sr": -0.010302984819181318,
+    "sr0": 0.05713492769692745
+   },
+   "mostPicked": "as-published:diversified-trend",
+   "sizing": null
+  },
+  {
+   "universe": "multi-asset",
+   "label": "multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca)",
+   "family": "diversified-trend",
+   "evidence": {
+    "tier": "strong",
+    "why": "time-series momentum across asset classes (Moskowitz, Ooi & Pedersen 2012; Hurst et al. 2017)"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "60% SPY / 40% IEF, rebalanced monthly",
+   "variants": 4,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.0709858146567645,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.5555555555555556,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.006465145783984272,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.30952380952380953,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": -0.004943497179566103,
+     "need": "yearly return > 0",
+     "pass": false
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 720,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.7090394268227459,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.022478107525380153,
+    "cagr": 0.002507276502508704,
+    "sharpe": 0.0709858146567645,
+    "maxDrawdown": -0.22677908716183293,
+    "trades": 720,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.08650880553300411,
+    "sharpe": 0.7950042066132467,
+    "maxDrawdown": -0.21185425459822682,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.16652103661504158
+     },
+     "month": {
+      "label": "2022-09",
+      "ret": -0.07446500581200732
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2023",
+     "ret": -0.0996612959181089
+    },
+    "month": {
+     "label": "2018-10",
+     "ret": -0.05985555798601694
+    }
+   },
+   "turnover": 0.7090394268227459,
+   "precision": {
+    "low": -0.5876870354471284,
+    "high": 0.7296586647606573,
+    "years": 8.876984126984127,
+    "yearsNeeded": 764.2964227127711
+   },
+   "dsr": {
+    "dsr": 0.006465145783984272,
+    "sr": 0.0044716860046457784,
+    "sr0": 0.05713492769692745
+   },
+   "mostPicked": "diversified-trend:long-only-monthly",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "momentum-rotation",
+   "evidence": {
+    "tier": "mixed",
+    "why": "momentum is real but crash-prone and shrinks after publication (Daniel & Moskowitz 2016; McLean & Pontiff 2016)"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "SPY buy and hold",
+   "variants": 12,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.5277758530301857,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.7777777777777778,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.6575424514497846,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.15873015873015872,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.10601147478012263,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 78,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.36821143897259273,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 1.1722613748862987,
+    "cagr": 0.0913233299467906,
+    "sharpe": 0.5277758530301857,
+    "maxDrawdown": -0.30812655071992834,
+    "trades": 78,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2018",
+     "ret": -0.07289480605029164
+    },
+    "month": {
+     "label": "2026-11",
+     "ret": -0.11925164238788899
+    }
+   },
+   "turnover": 0.36821143897259273,
+   "precision": {
+    "low": -0.17438624169931793,
+    "high": 1.2299379477596895,
+    "years": 8.876984126984127,
+    "yearsNeeded": 15.712351007872762
+   },
+   "dsr": {
+    "dsr": 0.6575424514497846,
+    "sr": 0.033246753692924916,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "momentum-rotation:252d-top3",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "as-published:faber-10-month",
+   "evidence": {
+    "tier": "mixed",
+    "why": "long-only trend on five assets; no short side"
+   },
+   "title": "Faber 10-month timing, 5 asset classes",
+   "source": "Faber, A Quantitative Approach to Tactical Asset Allocation, 2007",
+   "published": true,
+   "benchName": "SPY buy and hold",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.5255539081566355,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.6111111111111112,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.6546016703923458,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.037572636431817186,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 45,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.08921348772148176,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.39531663300215136,
+    "cagr": 0.03823941904000727,
+    "sharpe": 0.5255539081566355,
+    "maxDrawdown": -0.1637106998638579,
+    "trades": 45,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.05607583661016968
+    },
+    "month": {
+     "label": "2020-03",
+     "ret": -0.05135704147344766
+    }
+   },
+   "turnover": 0.08921348772148176,
+   "precision": {
+    "low": -0.1762474762859496,
+    "high": 1.2273552925992206,
+    "years": 8.876984126984127,
+    "yearsNeeded": 15.829213785638812
+   },
+   "dsr": {
+    "dsr": 0.6546016703923458,
+    "sr": 0.03310678432239376,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "as-published:faber-10-month",
+   "sizing": null
+  },
+  {
+   "universe": "crypto",
+   "label": "crypto majors (Coinbase)",
+   "family": "trend-breakout",
+   "evidence": {
+    "tier": "mixed",
+    "why": "long-only trend in one asset class: lacks the breadth and short side the evidence relies on"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "BTC buy and hold",
+   "variants": 4,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.8830475670135485,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.625,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.2701705582938933,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.876984126984127,
+     "need": "≤ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.22972119738135977,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 390,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.39535757508113994,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2019-01-02",
+    "to": "2026-11-29",
+    "days": 2889,
+    "total": 5.844099241931007,
+    "cagr": 0.2750726857292314,
+    "sharpe": 0.8830475670135485,
+    "maxDrawdown": -0.45346296664927555,
+    "trades": 390,
+    "windows": 16
+   },
+   "benchmark": {
+    "cagr": 0.41570168237687155,
+    "sharpe": 0.8771112805111296,
+    "maxDrawdown": -0.7667059828725817,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.6422872444020112
+     },
+     "month": {
+      "label": "2022-06",
+      "ret": -0.37120599797697285
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "TRADE-OFF",
+    "unseen": {
+     "growth": false,
+     "sharpe": true
+    },
+    "training": {
+     "growth": true,
+     "sharpe": true
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.19603738970750073
+    },
+    "month": {
+     "label": "2024-04",
+     "ret": -0.19691679105252569
+    }
+   },
+   "turnover": 0.39535757508113994,
+   "precision": {
+    "low": 0.06171621442795172,
+    "high": 1.7043789195991452,
+    "years": 7.9150684931506845,
+    "yearsNeeded": 6.8473619255464655
+   },
+   "dsr": {
+    "dsr": 0.2701705582938933,
+    "sr": 0.04622082213599762,
+    "sr0": 0.057505805160873405
+   },
+   "mostPicked": "trend-breakout:20d-vol",
+   "sizing": null
+  },
+  {
+   "universe": "crypto",
+   "label": "crypto majors (Coinbase)",
+   "family": "as-published:turtle-55-20",
+   "evidence": {
+    "tier": "mixed",
+    "why": "long-only trend in one asset class"
+   },
+   "title": "Turtle System 2 (55-day in, 20-day out)",
+   "source": "Faith, Way of the Turtle, 2007",
+   "published": true,
+   "benchName": "BTC buy and hold",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.796416031671978,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.5,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.20162278455287996,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.20811717530544138,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 245,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.28807486321498277,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2019-01-02",
+    "to": "2026-11-29",
+    "days": 2889,
+    "total": 5.378881568431472,
+    "cagr": 0.26378287713259385,
+    "sharpe": 0.796416031671978,
+    "maxDrawdown": -0.5310147177166109,
+    "trades": 245,
+    "windows": 16
+   },
+   "benchmark": {
+    "cagr": 0.41570168237687155,
+    "sharpe": 0.8771112805111296,
+    "maxDrawdown": -0.7667059828725817,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.6422872444020112
+     },
+     "month": {
+      "label": "2022-06",
+      "ret": -0.37120599797697285
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": true,
+     "sharpe": true
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.2870624448490219
+    },
+    "month": {
+     "label": "2021-05",
+     "ret": -0.18704517412875876
+    }
+   },
+   "turnover": 0.28807486321498277,
+   "precision": {
+    "low": -0.00313203619600555,
+    "high": 1.5959640995399615,
+    "years": 7.9150684931506845,
+    "yearsNeeded": 7.977445507028572
+   },
+   "dsr": {
+    "dsr": 0.20162278455287996,
+    "sr": 0.041686320331147865,
+    "sr0": 0.057505805160873405
+   },
+   "mostPicked": "as-published:turtle-55-20",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "trend-breakout",
+   "evidence": {
+    "tier": "mixed",
+    "why": "long-only trend in one asset class: lacks the breadth and short side the evidence relies on"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "SPY buy and hold",
+   "variants": 4,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.45395805160092356,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.6111111111111112,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.5743623053192218,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.30158730158730157,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.01800966328877518,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 903,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.42567126333850724,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.20731245549205113,
+    "cagr": 0.021449872144760906,
+    "sharpe": 0.45395805160092356,
+    "maxDrawdown": -0.09523330298162269,
+    "trades": 903,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.07698896790760501
+    },
+    "month": {
+     "label": "2022-12",
+     "ret": -0.03764845078121681
+    }
+   },
+   "turnover": 0.42567126333850724,
+   "precision": {
+    "low": -0.23694764752874403,
+    "high": 1.1448637507305912,
+    "years": 8.876984126984127,
+    "yearsNeeded": 20.562293167725056
+   },
+   "dsr": {
+    "dsr": 0.5743623053192218,
+    "sr": 0.02859666929027311,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "trend-breakout:20d-equal",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "as-published:turtle-55-20",
+   "evidence": {
+    "tier": "mixed",
+    "why": "long-only trend in one asset class"
+   },
+   "title": "Turtle System 2 (55-day in, 20-day out)",
+   "source": "Faith, Way of the Turtle, 2007",
+   "published": true,
+   "benchName": "SPY buy and hold",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.4564068417778714,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.6111111111111112,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.5759527518305707,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.022583991321538877,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 498,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.24671399621875362,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.23864349768482285,
+    "cagr": 0.024402158223548298,
+    "sharpe": 0.4564068417778714,
+    "maxDrawdown": -0.07319405351653918,
+    "trades": 498,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.051305897761088626
+    },
+    "month": {
+     "label": "2018-02",
+     "ret": -0.049003033932307316
+    }
+   },
+   "turnover": 0.24671399621875362,
+   "precision": {
+    "low": -0.2348478572774284,
+    "high": 1.1476615408331712,
+    "years": 8.876984126984127,
+    "yearsNeeded": 20.36279290136083
+   },
+   "dsr": {
+    "dsr": 0.5759527518305707,
+    "sr": 0.028750928571729818,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "as-published:turtle-55-20",
+   "sizing": null
+  },
+  {
+   "universe": "crypto",
+   "label": "crypto majors (Coinbase)",
+   "family": "trend-average",
+   "evidence": {
+    "tier": "mixed",
+    "why": "long-only trend in one asset class: lacks the breadth and short side the evidence relies on"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "BTC buy and hold",
+   "variants": 6,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.634187965578442,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.4375,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.09497275256596288,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.10714285714285714,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.06883234278620098,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 746,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.7167249702105735,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2019-01-02",
+    "to": "2026-11-29",
+    "days": 2889,
+    "total": 2.8319265080936042,
+    "cagr": 0.1849763445138335,
+    "sharpe": 0.634187965578442,
+    "maxDrawdown": -0.6049133823673801,
+    "trades": 746,
+    "windows": 16
+   },
+   "benchmark": {
+    "cagr": 0.41570168237687155,
+    "sharpe": 0.8771112805111296,
+    "maxDrawdown": -0.7667059828725817,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.6422872444020112
+     },
+     "month": {
+      "label": "2022-06",
+      "ret": -0.37120599797697285
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": true,
+     "sharpe": true
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.386534401214193
+    },
+    "month": {
+     "label": "2024-04",
+     "ret": -0.2989386572121556
+    }
+   },
+   "turnover": 0.7167249702105735,
+   "precision": {
+    "low": -0.12932744601738522,
+    "high": 1.3977033771742693,
+    "years": 7.9150684931506845,
+    "yearsNeeded": 11.472400500284738
+   },
+   "dsr": {
+    "dsr": 0.09497275256596288,
+    "sr": 0.03319491526025756,
+    "sr0": 0.057505805160873405
+   },
+   "mostPicked": "trend-average:sma50-vol",
+   "sizing": null
+  },
+  {
+   "universe": "crypto",
+   "label": "crypto majors (Coinbase)",
+   "family": "momentum-rotation",
+   "evidence": {
+    "tier": "mixed",
+    "why": "momentum is real but crash-prone and shrinks after publication (Daniel & Moskowitz 2016; McLean & Pontiff 2016)"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "BTC buy and hold",
+   "variants": 12,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.6761522675159862,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.5,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.1157256763640403,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.5555555555555556,
+     "need": "≤ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.2233221470781852,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 58,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.3798633348608319,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2019-01-02",
+    "to": "2026-11-29",
+    "days": 2889,
+    "total": 4.451460191524609,
+    "cagr": 0.23894488295121685,
+    "sharpe": 0.6761522675159862,
+    "maxDrawdown": -0.8189026571796388,
+    "trades": 58,
+    "windows": 16
+   },
+   "benchmark": {
+    "cagr": 0.41570168237687155,
+    "sharpe": 0.8771112805111296,
+    "maxDrawdown": -0.7667059828725817,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.6422872444020112
+     },
+     "month": {
+      "label": "2022-06",
+      "ret": -0.37120599797697285
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": true,
+     "sharpe": true
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2026",
+     "ret": -0.6649843668914679,
+     "partial": true
+    },
+    "month": {
+     "label": "2020-03",
+     "ret": -0.44038046574106915
+    }
+   },
+   "turnover": 0.3798633348608319,
+   "precision": {
+    "low": -0.09605233827967219,
+    "high": 1.4483568733116448,
+    "years": 7.9150684931506845,
+    "yearsNeeded": 10.323582554488913
+   },
+   "dsr": {
+    "dsr": 0.1157256763640403,
+    "sr": 0.03539142721314851,
+    "sr0": 0.057505805160873405
+   },
+   "mostPicked": "momentum-rotation:252d-top1-abs",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "trend-average",
+   "evidence": {
+    "tier": "mixed",
+    "why": "long-only trend in one asset class: lacks the breadth and short side the evidence relies on"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "SPY buy and hold",
+   "variants": 6,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.4064321477408308,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.6111111111111112,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.5190408486909357,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.3531746031746032,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.03258976761605026,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 1164,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.5674971019348998,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.281267049757975,
+    "cagr": 0.028313888005123022,
+    "sharpe": 0.4064321477408308,
+    "maxDrawdown": -0.11751353267563192,
+    "trades": 1164,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": true
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.075305856051047
+    },
+    "month": {
+     "label": "2020-02",
+     "ret": -0.045394826292159185
+    }
+   },
+   "turnover": 0.5674971019348998,
+   "precision": {
+    "low": -0.27804045029101465,
+    "high": 1.0909047457726762,
+    "years": 8.876984126984127,
+    "yearsNeeded": 25.176854594340195
+   },
+   "dsr": {
+    "dsr": 0.5190408486909357,
+    "sr": 0.025602818755811916,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "trend-average:sma200-equal",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "as-published:antonacci-gem",
+   "evidence": {
+    "tier": "mixed",
+    "why": "two-asset momentum; little breadth"
+   },
+   "title": "Antonacci dual momentum (GEM)",
+   "source": "Antonacci, Dual Momentum Investing, 2014",
+   "published": true,
+   "benchName": "SPY buy and hold",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.4566541269268105,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.7222222222222222,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.577802323342619,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.0646616386074006,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 17,
+     "need": "≥ 30",
+     "pass": false
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.15958873491282968,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.761938677922928,
+    "cagr": 0.0658867826368783,
+    "sharpe": 0.4566541269268105,
+    "maxDrawdown": -0.33793888166449926,
+    "trades": 17,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": true
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.1851548064349693
+    },
+    "month": {
+     "label": "2020-03",
+     "ret": -0.12615555968071246
+    }
+   },
+   "turnover": 0.15958873491282968,
+   "precision": {
+    "low": -0.23463590958800307,
+    "high": 1.147944163441624,
+    "years": 8.876984126984127,
+    "yearsNeeded": 20.342825070474472
+   },
+   "dsr": {
+    "dsr": 0.577802323342619,
+    "sr": 0.02876650607189678,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "as-published:antonacci-gem",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "as-published:golden-cross-spy",
+   "evidence": {
+    "tier": "weak",
+    "why": "single-market chart rule; such rules failed out of sample (Sullivan, Timmermann & White 1999)"
+   },
+   "title": "Golden cross on SPY",
+   "source": "chartist rule, 50/200-day averages",
+   "published": true,
+   "benchName": "SPY buy and hold",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.5790969636161277,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.6666666666666666,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.7106697843085029,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.08262276643948052,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 4,
+     "need": "≥ 30",
+     "pass": false
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.03755029056772463,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 1.0281307004908622,
+    "cagr": 0.0829156379788436,
+    "sharpe": 0.5790969636161277,
+    "maxDrawdown": -0.3379388816644988,
+    "trades": 4,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": true
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2022",
+     "ret": -0.08738156897054572
+    },
+    "month": {
+     "label": "2020-03",
+     "ret": -0.12615555968071246
+    }
+   },
+   "turnover": 0.03755029056772463,
+   "precision": {
+    "low": -0.1317639688966944,
+    "high": 1.28995789612895,
+    "years": 8.876984126984127,
+    "yearsNeeded": 13.37618176335637
+   },
+   "dsr": {
+    "dsr": 0.7106697843085029,
+    "sr": 0.03647967977906889,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "as-published:golden-cross-spy",
+   "sizing": null
+  },
+  {
+   "universe": "crypto",
+   "label": "crypto majors (Coinbase)",
+   "family": "as-published:golden-cross-btc",
+   "evidence": {
+    "tier": "weak",
+    "why": "single-market chart rule; crypto momentum is sample-dependent (Grobys et al.)"
+   },
+   "title": "Golden cross on BTC-USD",
+   "source": "chartist rule, 50/200-day averages",
+   "published": true,
+   "benchName": "BTC buy and hold",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.6633571498449092,
+     "need": "Sharpe ≥ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.4375,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.11353709776637866,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.2079827224547055,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 9,
+     "need": "≥ 30",
+     "pass": false
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.08949175031729549,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2019-01-02",
+    "to": "2026-11-29",
+    "days": 2889,
+    "total": 3.9885974450610497,
+    "cagr": 0.22513374500819716,
+    "sharpe": 0.6633571498449092,
+    "maxDrawdown": -0.6629303388898276,
+    "trades": 9,
+    "windows": 16
+   },
+   "benchmark": {
+    "cagr": 0.41570168237687155,
+    "sharpe": 0.8771112805111296,
+    "maxDrawdown": -0.7667059828725817,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.6422872444020112
+     },
+     "month": {
+      "label": "2022-06",
+      "ret": -0.37120599797697285
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2025",
+     "ret": -0.29920166460212116
+    },
+    "month": {
+     "label": "2021-05",
+     "ret": -0.35501551330590597
+    }
+   },
+   "turnover": 0.08949175031729549,
+   "precision": {
+    "low": -0.10614962677928985,
+    "high": 1.4328639264691083,
+    "years": 7.9150684931506845,
+    "yearsNeeded": 10.65086171440598
+   },
+   "dsr": {
+    "dsr": 0.11353709776637866,
+    "sr": 0.03472170014500866,
+    "sr0": 0.057505805160873405
+   },
+   "mostPicked": "as-published:golden-cross-btc",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "mean-reversion",
+   "evidence": {
+    "tier": "weak",
+    "why": "short-horizon technical rules failed out of sample (Sullivan, Timmermann & White 1999)"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "SPY buy and hold",
+   "variants": 6,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.38756572119260585,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.7222222222222222,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.4969014718743495,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.5,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.010989386581740979,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 1547,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.7351139089347757,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.1556995659428917,
+    "cagr": 0.016434829741443835,
+    "sharpe": 0.38756572119260585,
+    "maxDrawdown": -0.09196031758681744,
+    "trades": 1547,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2018",
+     "ret": -0.04272381628799482
+    },
+    "month": {
+     "label": "2020-02",
+     "ret": -0.04715380576399608
+    }
+   },
+   "turnover": 0.7351139089347757,
+   "precision": {
+    "low": -0.29453499661933485,
+    "high": 1.0696664390045465,
+    "years": 8.876984126984127,
+    "yearsNeeded": 27.496140600685905
+   },
+   "dsr": {
+    "dsr": 0.4969014718743495,
+    "sr": 0.024414345594500727,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "mean-reversion:rsi2<5-exit-rsi70",
+   "sizing": null
+  },
+  {
+   "universe": "etf",
+   "label": "US ETFs (Alpaca, SIP feed)",
+   "family": "as-published:connors-rsi2-spy",
+   "evidence": {
+    "tier": "weak",
+    "why": "short-horizon technical rule"
+   },
+   "title": "Connors RSI(2) on SPY",
+   "source": "Connors and Alvarez, Short Term Trading Strategies That Work, 2008",
+   "published": true,
+   "benchName": "SPY buy and hold",
+   "variants": 1,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.3583157382698187,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.6111111111111112,
+     "need": "≥ 60% of windows up",
+     "pass": true
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.4624245688143938,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": null,
+     "need": "n/a: run as published, untuned",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": 0.016747244662471017,
+     "need": "yearly return > 0",
+     "pass": true
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 81,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.7603933839964239,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2018-01-04",
+    "to": "2026-11-27",
+    "days": 2237,
+    "total": 0.2165947491762794,
+    "cagr": 0.022331550979728165,
+    "sharpe": 0.3583157382698187,
+    "maxDrawdown": -0.14908025860714924,
+    "trades": 81,
+    "windows": 18
+   },
+   "benchmark": {
+    "cagr": 0.1343266436708701,
+    "sharpe": 0.7642425816021465,
+    "maxDrawdown": -0.33793888166449904,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.1817529219104025
+     },
+     "month": {
+      "label": "2020-03",
+      "ret": -0.12615555968071246
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2018",
+     "ret": -0.09225984946896959
+    },
+    "month": {
+     "label": "2020-02",
+     "ret": -0.08349491150442478
+    }
+   },
+   "turnover": 0.7603933839964239,
+   "precision": {
+    "low": -0.32031569848263935,
+    "high": 1.0369471750222767,
+    "years": 8.876984126984127,
+    "yearsNeeded": 31.842094216762867
+   },
+   "dsr": {
+    "dsr": 0.4624245688143938,
+    "sr": 0.022571769864344036,
+    "sr0": 0.024580546639539496
+   },
+   "mostPicked": "as-published:connors-rsi2-spy",
+   "sizing": null
+  },
+  {
+   "universe": "crypto",
+   "label": "crypto majors (Coinbase)",
+   "family": "mean-reversion",
+   "evidence": {
+    "tier": "weak",
+    "why": "short-horizon technical rules failed out of sample (Sullivan, Timmermann & White 1999)"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "BTC buy and hold",
+   "variants": 6,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": 0.17339234430520137,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0.4375,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0.004625582210103396,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.09126984126984126,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": -0.02367558773480327,
+     "need": "yearly return > 0",
+     "pass": false
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 257,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 0.29759869292526625,
+     "need": "≤ 50% of the book a month",
+     "pass": true
+    }
+   ],
+   "oos": {
+    "from": "2019-01-02",
+    "to": "2026-11-29",
+    "days": 2889,
+    "total": 0.12063163133291965,
+    "cagr": 0.014493348397717876,
+    "sharpe": 0.17339234430520137,
+    "maxDrawdown": -0.1563237905917484,
+    "trades": 257,
+    "windows": 16
+   },
+   "benchmark": {
+    "cagr": 0.41570168237687155,
+    "sharpe": 0.8771112805111296,
+    "maxDrawdown": -0.7667059828725817,
+    "worst": {
+     "year": {
+      "label": "2022",
+      "ret": -0.6422872444020112
+     },
+     "month": {
+      "label": "2022-06",
+      "ret": -0.37120599797697285
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2019",
+     "ret": -0.03723879365232108
+    },
+    "month": {
+     "label": "2020-12",
+     "ret": -0.07562707533194435
+    }
+   },
+   "turnover": 0.29759869292526625,
+   "precision": {
+    "low": -0.5284970763913458,
+    "high": 0.8752817650017485,
+    "years": 7.9150684931506845,
+    "yearsNeeded": 129.69768776553772
+   },
+   "dsr": {
+    "dsr": 0.004625582210103396,
+    "sr": 0.00907577010033414,
+    "sr0": 0.057505805160873405
+   },
+   "mostPicked": "mean-reversion:rsi2<5-exit-rsi70",
+   "sizing": null
+  },
+  {
+   "universe": "crypto-5m",
+   "label": "crypto desk rules on 5-minute bars (BTC-USD, ETH-USD, SOL-USD)",
+   "family": "crypto-desk-rules",
+   "evidence": {
+    "tier": "contradicted",
+    "why": "high-turnover retail trading loses after costs (Barber & Odean 2000; Novy-Marx & Velikov 2016)"
+   },
+   "title": null,
+   "source": null,
+   "published": false,
+   "benchName": "BTC buy and hold",
+   "variants": 27,
+   "verdict": "FAIL",
+   "gates": [
+    {
+     "gate": "profitable after costs, out of sample",
+     "value": -51.355947098466785,
+     "need": "Sharpe ≥ 0.5",
+     "pass": false
+    },
+    {
+     "gate": "holds across walk-forward windows",
+     "value": 0,
+     "need": "≥ 60% of windows up",
+     "pass": false
+    },
+    {
+     "gate": "deflated Sharpe (luck ruled out)",
+     "value": 0,
+     "need": "≥ 0.95",
+     "pass": false
+    },
+    {
+     "gate": "probability of overfitting",
+     "value": 0.007936507936507936,
+     "need": "≤ 0.5",
+     "pass": true
+    },
+    {
+     "gate": "still profitable at 2x costs",
+     "value": -0.9999995945499104,
+     "need": "yearly return > 0",
+     "pass": false
+    },
+    {
+     "gate": "enough trades to mean anything",
+     "value": 3370,
+     "need": "≥ 30",
+     "pass": true
+    },
+    {
+     "gate": "low turnover",
+     "value": 49.781272994849154,
+     "need": "≤ 50% of the book a month",
+     "pass": false
+    }
+   ],
+   "oos": {
+    "from": "2026-07-03",
+    "to": "2026-11-30",
+    "days": 151,
+    "total": -0.9552666729983138,
+    "cagr": -0.9994526303488054,
+    "sharpe": -51.355947098466785,
+    "maxDrawdown": -0.9552666729983138,
+    "trades": 3370,
+    "windows": 6
+   },
+   "benchmark": {
+    "cagr": -0.05967159418535739,
+    "sharpe": 0.03780643061834444,
+    "maxDrawdown": -0.32080338643343376,
+    "worst": {
+     "year": {
+      "label": "2026",
+      "ret": -0.02513205870403412,
+      "partial": true
+     },
+     "month": {
+      "label": "2026-11",
+      "ret": -0.22583674980283885
+     }
+    }
+   },
+   "vsBenchmark": {
+    "label": "NO EDGE",
+    "unseen": {
+     "growth": false,
+     "sharpe": false
+    },
+    "training": {
+     "growth": false,
+     "sharpe": false
+    }
+   },
+   "worst": {
+    "year": {
+     "label": "2026",
+     "ret": -0.9552666729983138,
+     "partial": true
+    },
+    "month": {
+     "label": "2026-09",
+     "ret": -0.49024940438218123
+    }
+   },
+   "turnover": 49.781272994849154,
+   "precision": {
+    "low": -162.0576695026914,
+    "high": 59.345775305757826,
+    "years": 0.4136986301369863,
+    "yearsNeeded": null
+   },
+   "dsr": {
+    "dsr": 0,
+    "sr": -2.688093127861499,
+    "sr0": 0.8733051365845684
+   },
+   "mostPicked": "crypto-desk-rules:pass74-stop-1-trail0.5",
+   "sizing": null
+  }
+ ],
+ "liveDeskRules": {
+  "days": 241,
+  "trades": 3887,
+  "total": -0.9722185647467446,
+  "cagr": -0.9956042706474447,
+  "sharpe": -60.77659411074438,
+  "maxDrawdown": -0.9722185647467446
+ },
+ "gates": {
+  "MIN_OOS_SHARPE": 0.5,
+  "MIN_WINDOWS_POSITIVE": 0.6,
+  "MIN_DSR": 0.95,
+  "MAX_PBO": 0.5,
+  "COST_STRESS": 2,
+  "MIN_OOS_TRADES": 30,
+  "MAX_MONTHLY_TURNOVER": 0.5
+ },
+ "risk": {
+  "TARGET_PORTFOLIO_VOL": 0.12,
+  "KELLY_FRACTION": 0.25,
+  "MAX_DRAWDOWN_STOP": 0.15
+ }
+}
