@@ -1,0 +1,335 @@
+RESEARCH 2026-11-30 · 96 variants tried · 0 of 19 passed every gate
+Listed strongest outside evidence first. Evidence-backed designs are paper-traded even before they pass; real money needs a PASS.
+against just holding: 0 validated, 0 trade-off, 19 no edge
+  crypto majors (Coinbase): 2017-01-01 to 2026-11-29, 3620 days, 12 symbols
+  US ETFs (Alpaca, SIP feed): 2016-01-04 to 2026-11-27, 2742 days, 20 symbols
+  multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca): 2016-01-04 to 2026-11-27, 2742 days, 23 symbols
+  crypto desk rules on 5-minute bars (BTC-USD, ETH-USD, SOL-USD): 2026-04-04 to 2026-11-30, 241 days
+
+THE LIVE CRYPTO DESK'S OWN SETTINGS on 241 days of 5-minute bars: 3879 trades, -97.2% over the period (-99.5% a year), worst drawdown -97.2%
+
+fail  Blend: diversified trend + cross-asset momentum + SPY, equal risk [as published] on multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca)
+      outside evidence: STRONG: combining low-correlation premia (Asness, Moskowitz & Pedersen 2013)
+      source: Asness, Moskowitz and Pedersen, Value and Momentum Everywhere, 2013 (combining premia)
+      out of sample 2018-01-04 to 2026-11-27: +4.3% a year, Sharpe 0.58, worst drawdown -18.4%, 769 trades
+      worst year 2018 -6.3%, worst month 2018-10 -4.3%
+      60% SPY / 40% IEF, rebalanced monthly, same days: +8.7% a year, Sharpe 0.80, worst drawdown -21.2%, worst year 2022 -16.7%, worst month 2022-09 -7.4%
+      vs 60% SPY / 40% IEF, rebalanced monthly: NO EDGE (unseen years: growth no, Sharpe no; training years: growth yes, Sharpe no)
+      ✓ profitable after costs, out of sample: 0.58 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.72 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.25 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.03 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 769 (needs ≥ 30)
+      ✓ low turnover: 0.31 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.58, 95% range -0.13 to 1.29 over 8.9 years; a Sharpe this size needs about 13 years of data to stand out from luck
+      turnover: 31% of the book a month
+
+fail  Diversified trend following, long/short, 10% vol target [as published] on multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca)
+      outside evidence: STRONG: profitable in every decade since 1880 across 67 markets (Hurst, Ooi & Pedersen 2017)
+      source: Hurst, Ooi and Pedersen, A Century of Evidence on Trend-Following Investing, 2017
+      out of sample 2018-01-04 to 2026-11-27: -0.8% a year, Sharpe -0.12, worst drawdown -18.9%, 697 trades
+      worst year 2023 -4.6%, worst month 2022-11 -6.3%
+      60% SPY / 40% IEF, rebalanced monthly, same days: +8.7% a year, Sharpe 0.80, worst drawdown -21.2%, worst year 2022 -16.7%, worst month 2022-09 -7.4%
+      vs 60% SPY / 40% IEF, rebalanced monthly: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: -0.12 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.39 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.00 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✗ still profitable at 2x costs: -0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 697 (needs ≥ 30)
+      ✓ low turnover: 0.43 (needs ≤ 50% of the book a month)
+      how sure: Sharpe -0.12, 95% range -0.78 to 0.54 over 8.9 years
+      turnover: 43% of the book a month
+
+fail  diversified-trend on multi-asset ETFs: stocks, bonds, commodities, currencies (Alpaca) (4 variants)
+      outside evidence: STRONG: time-series momentum across asset classes (Moskowitz, Ooi & Pedersen 2012; Hurst et al. 2017)
+      out of sample 2018-01-04 to 2026-11-27: -0.1% a year, Sharpe 0.02, worst drawdown -24.6%, 681 trades
+      worst year 2023 -9.9%, worst month 2022-11 -6.2%
+      60% SPY / 40% IEF, rebalanced monthly, same days: +8.7% a year, Sharpe 0.80, worst drawdown -21.2%, worst year 2022 -16.7%, worst month 2022-09 -7.4%
+      vs 60% SPY / 40% IEF, rebalanced monthly: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: 0.02 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.56 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.01 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.32 (needs ≤ 0.5)
+      ✗ still profitable at 2x costs: -0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 681 (needs ≥ 30)
+      ✗ low turnover: 0.73 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.02, 95% range -0.64 to 0.68 over 8.9 years; a Sharpe this size needs about 8988 years of data to stand out from luck
+      turnover: 73% of the book a month
+      settings picked most often: diversified-trend:long-only-monthly
+
+fail  momentum-rotation on US ETFs (Alpaca, SIP feed) (12 variants)
+      outside evidence: MIXED: momentum is real but crash-prone and shrinks after publication (Daniel & Moskowitz 2016; McLean & Pontiff 2016)
+      out of sample 2018-01-04 to 2026-11-27: +9.1% a year, Sharpe 0.53, worst drawdown -30.8%, 78 trades
+      worst year 2018 -7.3%, worst month 2026-11 -11.9%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✓ profitable after costs, out of sample: 0.53 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.78 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.66 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.16 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.11 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 78 (needs ≥ 30)
+      ✓ low turnover: 0.37 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.53, 95% range -0.17 to 1.23 over 8.9 years; a Sharpe this size needs about 16 years of data to stand out from luck
+      turnover: 37% of the book a month
+      settings picked most often: momentum-rotation:252d-top3
+
+fail  Faber 10-month timing, 5 asset classes [as published] on US ETFs (Alpaca, SIP feed)
+      outside evidence: MIXED: long-only trend on five assets; no short side
+      source: Faber, A Quantitative Approach to Tactical Asset Allocation, 2007
+      out of sample 2018-01-04 to 2026-11-27: +3.8% a year, Sharpe 0.53, worst drawdown -16.4%, 45 trades
+      worst year 2022 -5.6%, worst month 2020-03 -5.1%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✓ profitable after costs, out of sample: 0.53 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.61 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.65 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.04 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 45 (needs ≥ 30)
+      ✓ low turnover: 0.09 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.53, 95% range -0.18 to 1.23 over 8.9 years; a Sharpe this size needs about 16 years of data to stand out from luck
+      turnover: 9% of the book a month
+
+fail  trend-breakout on crypto majors (Coinbase) (4 variants)
+      outside evidence: MIXED: long-only trend in one asset class: lacks the breadth and short side the evidence relies on
+      out of sample 2019-01-02 to 2026-11-29: +24.1% a year, Sharpe 0.84, worst drawdown -41.4%, 426 trades
+      worst year 2022 -23.2%, worst month 2020-09 -14.9%
+      BTC buy and hold, same days: +41.6% a year, Sharpe 0.88, worst drawdown -76.7%, worst year 2022 -64.2%, worst month 2022-06 -37.1%
+      vs BTC buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth yes, Sharpe yes)
+      ✓ profitable after costs, out of sample: 0.84 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.63 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.24 (needs ≥ 0.95)
+      ✗ probability of overfitting: 0.65 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.17 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 426 (needs ≥ 30)
+      ✓ low turnover: 0.42 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.84, 95% range 0.03 to 1.65 over 7.9 years; a Sharpe this size needs about 7 years of data to stand out from luck
+      turnover: 42% of the book a month
+      settings picked most often: trend-breakout:20d-vol
+
+fail  trend-breakout on US ETFs (Alpaca, SIP feed) (4 variants)
+      outside evidence: MIXED: long-only trend in one asset class: lacks the breadth and short side the evidence relies on
+      out of sample 2018-01-04 to 2026-11-27: +2.1% a year, Sharpe 0.45, worst drawdown -9.5%, 903 trades
+      worst year 2022 -7.7%, worst month 2022-12 -3.8%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: 0.45 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.61 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.57 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.30 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 903 (needs ≥ 30)
+      ✓ low turnover: 0.43 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.45, 95% range -0.24 to 1.14 over 8.9 years; a Sharpe this size needs about 21 years of data to stand out from luck
+      turnover: 43% of the book a month
+      settings picked most often: trend-breakout:20d-equal
+
+fail  Turtle System 2 (55-day in, 20-day out) [as published] on US ETFs (Alpaca, SIP feed)
+      outside evidence: MIXED: long-only trend in one asset class
+      source: Faith, Way of the Turtle, 2007
+      out of sample 2018-01-04 to 2026-11-27: +2.4% a year, Sharpe 0.46, worst drawdown -7.3%, 498 trades
+      worst year 2022 -5.1%, worst month 2018-02 -4.9%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: 0.46 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.61 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.58 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 498 (needs ≥ 30)
+      ✓ low turnover: 0.25 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.46, 95% range -0.23 to 1.15 over 8.9 years; a Sharpe this size needs about 20 years of data to stand out from luck
+      turnover: 25% of the book a month
+
+fail  trend-average on crypto majors (Coinbase) (6 variants)
+      outside evidence: MIXED: long-only trend in one asset class: lacks the breadth and short side the evidence relies on
+      out of sample 2019-01-02 to 2026-11-29: +21.0% a year, Sharpe 0.69, worst drawdown -51.0%, 772 trades
+      worst year 2022 -36.0%, worst month 2024-04 -29.9%
+      BTC buy and hold, same days: +41.6% a year, Sharpe 0.88, worst drawdown -76.7%, worst year 2022 -64.2%, worst month 2022-06 -37.1%
+      vs BTC buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth yes, Sharpe yes)
+      ✓ profitable after costs, out of sample: 0.69 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.44 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.13 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.11 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.07 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 772 (needs ≥ 30)
+      ✗ low turnover: 0.72 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.69, 95% range -0.08 to 1.47 over 7.9 years; a Sharpe this size needs about 10 years of data to stand out from luck
+      turnover: 72% of the book a month
+      settings picked most often: trend-average:sma50-vol
+
+fail  momentum-rotation on crypto majors (Coinbase) (12 variants)
+      outside evidence: MIXED: momentum is real but crash-prone and shrinks after publication (Daniel & Moskowitz 2016; McLean & Pontiff 2016)
+      out of sample 2019-01-02 to 2026-11-29: +16.9% a year, Sharpe 0.60, worst drawdown -81.9%, 61 trades
+      worst year 2026 (part) -66.5%, worst month 2020-03 -44.0%
+      BTC buy and hold, same days: +41.6% a year, Sharpe 0.88, worst drawdown -76.7%, worst year 2022 -64.2%, worst month 2022-06 -37.1%
+      vs BTC buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth yes, Sharpe yes)
+      ✓ profitable after costs, out of sample: 0.60 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.50 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.09 (needs ≥ 0.95)
+      ✗ probability of overfitting: 0.60 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.10 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 61 (needs ≥ 30)
+      ✓ low turnover: 0.41 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.60, 95% range -0.15 to 1.36 over 7.9 years; a Sharpe this size needs about 12 years of data to stand out from luck
+      turnover: 41% of the book a month
+      settings picked most often: momentum-rotation:252d-top1-abs
+
+fail  Turtle System 2 (55-day in, 20-day out) [as published] on crypto majors (Coinbase)
+      outside evidence: MIXED: long-only trend in one asset class
+      source: Faith, Way of the Turtle, 2007
+      out of sample 2019-01-02 to 2026-11-29: +21.6% a year, Sharpe 0.70, worst drawdown -63.5%, 513 trades
+      worst year 2022 -39.7%, worst month 2021-05 -18.7%
+      BTC buy and hold, same days: +41.6% a year, Sharpe 0.88, worst drawdown -76.7%, worst year 2022 -64.2%, worst month 2022-06 -37.1%
+      vs BTC buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth yes, Sharpe yes)
+      ✓ profitable after costs, out of sample: 0.70 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.50 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.14 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.12 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 513 (needs ≥ 30)
+      ✗ low turnover: 0.52 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.70, 95% range -0.08 to 1.48 over 7.9 years; a Sharpe this size needs about 10 years of data to stand out from luck
+      turnover: 52% of the book a month
+
+fail  trend-average on US ETFs (Alpaca, SIP feed) (6 variants)
+      outside evidence: MIXED: long-only trend in one asset class: lacks the breadth and short side the evidence relies on
+      out of sample 2018-01-04 to 2026-11-27: +2.8% a year, Sharpe 0.41, worst drawdown -11.8%, 1164 trades
+      worst year 2022 -7.5%, worst month 2020-02 -4.5%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe yes)
+      ✗ profitable after costs, out of sample: 0.41 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.61 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.52 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.35 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.03 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 1164 (needs ≥ 30)
+      ✗ low turnover: 0.57 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.41, 95% range -0.28 to 1.09 over 8.9 years; a Sharpe this size needs about 25 years of data to stand out from luck
+      turnover: 57% of the book a month
+      settings picked most often: trend-average:sma200-equal
+
+fail  Antonacci dual momentum (GEM) [as published] on US ETFs (Alpaca, SIP feed)
+      outside evidence: MIXED: two-asset momentum; little breadth
+      source: Antonacci, Dual Momentum Investing, 2014
+      out of sample 2018-01-04 to 2026-11-27: +6.6% a year, Sharpe 0.46, worst drawdown -33.8%, 17 trades
+      worst year 2022 -18.5%, worst month 2020-03 -12.6%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe yes)
+      ✗ profitable after costs, out of sample: 0.46 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.72 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.58 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.06 (needs yearly return > 0)
+      ✗ enough trades to mean anything: 17 (needs ≥ 30)
+      ✓ low turnover: 0.16 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.46, 95% range -0.23 to 1.15 over 8.9 years; a Sharpe this size needs about 20 years of data to stand out from luck
+      turnover: 16% of the book a month
+
+fail  Golden cross on SPY [as published] on US ETFs (Alpaca, SIP feed)
+      outside evidence: WEAK: single-market chart rule; such rules failed out of sample (Sullivan, Timmermann & White 1999)
+      source: chartist rule, 50/200-day averages
+      out of sample 2018-01-04 to 2026-11-27: +8.3% a year, Sharpe 0.58, worst drawdown -33.8%, 4 trades
+      worst year 2022 -8.7%, worst month 2020-03 -12.6%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe yes)
+      ✓ profitable after costs, out of sample: 0.58 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.67 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.71 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.08 (needs yearly return > 0)
+      ✗ enough trades to mean anything: 4 (needs ≥ 30)
+      ✓ low turnover: 0.04 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.58, 95% range -0.13 to 1.29 over 8.9 years; a Sharpe this size needs about 13 years of data to stand out from luck
+      turnover: 4% of the book a month
+
+fail  Golden cross on BTC-USD [as published] on crypto majors (Coinbase)
+      outside evidence: WEAK: single-market chart rule; crypto momentum is sample-dependent (Grobys et al.)
+      source: chartist rule, 50/200-day averages
+      out of sample 2019-01-02 to 2026-11-29: +22.5% a year, Sharpe 0.66, worst drawdown -66.3%, 9 trades
+      worst year 2025 -29.9%, worst month 2021-05 -35.5%
+      BTC buy and hold, same days: +41.6% a year, Sharpe 0.88, worst drawdown -76.7%, worst year 2022 -64.2%, worst month 2022-06 -37.1%
+      vs BTC buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✓ profitable after costs, out of sample: 0.66 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.44 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.12 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.21 (needs yearly return > 0)
+      ✗ enough trades to mean anything: 9 (needs ≥ 30)
+      ✓ low turnover: 0.09 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.66, 95% range -0.11 to 1.43 over 7.9 years; a Sharpe this size needs about 11 years of data to stand out from luck
+      turnover: 9% of the book a month
+
+fail  mean-reversion on US ETFs (Alpaca, SIP feed) (6 variants)
+      outside evidence: WEAK: short-horizon technical rules failed out of sample (Sullivan, Timmermann & White 1999)
+      out of sample 2018-01-04 to 2026-11-27: +1.6% a year, Sharpe 0.39, worst drawdown -9.2%, 1547 trades
+      worst year 2018 -4.3%, worst month 2020-02 -4.7%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: 0.39 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.72 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.50 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.50 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.01 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 1547 (needs ≥ 30)
+      ✗ low turnover: 0.74 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.39, 95% range -0.29 to 1.07 over 8.9 years; a Sharpe this size needs about 27 years of data to stand out from luck
+      turnover: 74% of the book a month
+      settings picked most often: mean-reversion:rsi2<5-exit-rsi70
+
+fail  Connors RSI(2) on SPY [as published] on US ETFs (Alpaca, SIP feed)
+      outside evidence: WEAK: short-horizon technical rule
+      source: Connors and Alvarez, Short Term Trading Strategies That Work, 2008
+      out of sample 2018-01-04 to 2026-11-27: +2.2% a year, Sharpe 0.36, worst drawdown -14.9%, 81 trades
+      worst year 2018 -9.2%, worst month 2020-02 -8.3%
+      SPY buy and hold, same days: +13.4% a year, Sharpe 0.76, worst drawdown -33.8%, worst year 2022 -18.2%, worst month 2020-03 -12.6%
+      vs SPY buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: 0.36 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.61 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.46 (needs ≥ 0.95)
+      ✓ probability of overfitting: – (needs n/a: run as published, untuned)
+      ✓ still profitable at 2x costs: 0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 81 (needs ≥ 30)
+      ✗ low turnover: 0.76 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.36, 95% range -0.32 to 1.04 over 8.9 years; a Sharpe this size needs about 32 years of data to stand out from luck
+      turnover: 76% of the book a month
+
+fail  mean-reversion on crypto majors (Coinbase) (6 variants)
+      outside evidence: WEAK: short-horizon technical rules failed out of sample (Sullivan, Timmermann & White 1999)
+      out of sample 2019-01-02 to 2026-11-29: +1.4% a year, Sharpe 0.17, worst drawdown -15.6%, 261 trades
+      worst year 2023 -3.7%, worst month 2020-12 -7.6%
+      BTC buy and hold, same days: +41.6% a year, Sharpe 0.88, worst drawdown -76.7%, worst year 2022 -64.2%, worst month 2022-06 -37.1%
+      vs BTC buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: 0.17 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.44 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.00 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.10 (needs ≤ 0.5)
+      ✗ still profitable at 2x costs: -0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 261 (needs ≥ 30)
+      ✓ low turnover: 0.30 (needs ≤ 50% of the book a month)
+      how sure: Sharpe 0.17, 95% range -0.53 to 0.87 over 7.9 years; a Sharpe this size needs about 138 years of data to stand out from luck
+      turnover: 30% of the book a month
+      settings picked most often: mean-reversion:rsi2<5-exit-rsi70
+
+fail  crypto-desk-rules on crypto desk rules on 5-minute bars (BTC-USD, ETH-USD, SOL-USD) (27 variants)
+      outside evidence: CONTRADICTED: high-turnover retail trading loses after costs (Barber & Odean 2000; Novy-Marx & Velikov 2016)
+      out of sample 2026-07-03 to 2026-11-30: -95.5% over 151 days, Sharpe -51.28, worst drawdown -95.5%, 3357 trades
+      worst year 2026 (part) -95.5%, worst month 2026-09 -49.0%
+      BTC buy and hold, same days: -6.0% a year, Sharpe 0.04, worst drawdown -32.1%, worst year 2026 (part) -2.5%, worst month 2026-11 -22.6%
+      vs BTC buy and hold: NO EDGE (unseen years: growth no, Sharpe no; training years: growth no, Sharpe no)
+      ✗ profitable after costs, out of sample: -51.28 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.01 (needs ≤ 0.5)
+      ✗ still profitable at 2x costs: -1.00 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 3357 (needs ≥ 30)
+      ✗ low turnover: 49.59 (needs ≤ 50% of the book a month)
+      how sure: Sharpe -51.28, 95% range -161.82 to 59.26 over 0.4 years
+      turnover: 4959% of the book a month
+      settings picked most often: crypto-desk-rules:pass74-stop-1-trail0.5
+
+Nothing passed every gate. That is a useful answer: none of these rules showed an edge that survives costs, unseen data and the number of ideas tried.
+TRADE-OFF means it beat just holding on growth or on Sharpe in the unseen years, but not both: usually the same growth with a smaller crash.
