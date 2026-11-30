@@ -212,7 +212,12 @@ export function resultsIndex(desks, { research = false, trend = false } = {}) {
     'Paper trading only: no wallet and no real money. The process puts the strongest outside evidence first.',
     '',
     ...(trend
-      ? ['**[Trend desk](trend/)** (evidence-backed): diversified trend following, long and short, across stocks, bonds, commodities and currencies, rebalanced weekly on the Alpaca paper account.', '']
+      ? [
+          trend === 'blend'
+            ? '**[Evidence desk: the blend](trend/)**: diversified trend following, cross-asset momentum and SPY at equal risk, netted into one book across stocks, bonds, commodities and currencies, rebalanced monthly on the Alpaca paper account.'
+            : '**[Evidence desk: trend](trend/)**: diversified trend following, long and short, across stocks, bonds, commodities and currencies, rebalanced monthly on the Alpaca paper account.',
+          '',
+        ]
       : []),
     ...(research ? ['**[Research leaderboard](research/)**: every strategy tested on history, sorted by strength of outside evidence.', ''] : []),
     '## Control desks',

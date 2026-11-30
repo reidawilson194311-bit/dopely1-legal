@@ -1,15 +1,16 @@
 name: paper desk trend
 
-# The evidence-backed paper desk. Diversified trend following as the long-run
-# research describes it (Hurst, Ooi and Pedersen 2017): 23 ETFs across stock
-# indices, bonds, commodities and currencies, each long or short by the
-# average sign of its 1-, 3- and 12-month returns, sized by its own risk,
-# aimed at 10% volatility, no leverage. Checked every Monday and rebalanced on
+# The evidence-backed paper desk. It trades the design PAPER_DESIGN names in
+# paper-desk/settings-research.json, now the blend: diversified trend
+# following (Hurst, Ooi and Pedersen 2017), cross-asset momentum and SPY at
+# equal risk, netted into one book across 23 ETFs (stock indices, bonds,
+# commodities, currencies), no leverage. Checked every Monday and rebalanced on
 # the first Monday of each month, on the Alpaca PAPER account (the code can
 # only reach the paper endpoint). Funds Alpaca cannot short are long or flat only.
 #
 # Needs ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY; skips quietly without them.
-# Reports to Telegram tagged [TREND] and to trend/ on the paper-desk-results branch.
+# Reports to Telegram tagged [BLEND] ([TREND] for the trend design) and to
+# trend/ on the paper-desk-results branch.
 
 on:
   schedule:

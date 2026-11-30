@@ -1,5 +1,6 @@
 import { coinbaseHistory, alpacaHistory, makePanel } from './history.js';
-import { runDaily, benchmark, holdOne, fixedMix, blendEqualRisk } from './backtest.js';
+import { runDaily, benchmark, holdOne, fixedMix } from './backtest.js';
+import { sleeveReturns, blendStrategy } from './blend.js';
 import { dailyVariants, publishedVariants, multiAssetVariants, EVIDENCE, TIER_ORDER } from './strategies.js';
 import { scoreSeries, intradayVariants, intradayDaily } from './intraday.js';
 import { walkForward, judge, sharpeVariance } from './validate.js';
@@ -102,30 +103,27 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
       runs.push({ ...v, u, returns: normal.returns, entries: normal.entries, turns: normal.turns, dates: normal.dates, stress: stress.returns });
     }
 
-    // The blend: diversified trend, cross-asset momentum and plain holding,
-    // combined with equal risk and judged as one strategy (Asness, Moskowitz
-    // and Pedersen 2013: low-correlation premia are stronger together).
+    // The blend: diversified trend, cross-asset momentum and plain SPY at
+    // equal risk, netted into one book and rebalanced monthly, exactly as the
+    // paper desk trades it (Asness, Moskowitz and Pedersen 2013: low-correlation
+    // premia are stronger together). Costs are charged on the combined book's
+    // turnover; the decisions are the same at double costs, only the bill grows.
     if (u.universe === 'multi-asset' && u.panel.symbols.includes('SPY')) {
-      const trend = runs.find((r) => r.u === u && r.name === 'as-published:diversified-trend');
-      const rotation = dailyVariants({ universe: u.universe, periodsPerYear: 252, targetVol: 0.1 }).find((v) => v.name === 'momentum-rotation:252d-top3');
-      const parts = (k) => [
-        k === 1 ? trend : { ...trend, returns: trend.stress },
-        runDaily(u.panel, rotation.make(u.panel), opts(k)),
-        holdOne(u.panel, 'SPY', opts(k)),
-      ];
-      const normal = blendEqualRisk(parts(1));
-      const stress = blendEqualRisk(parts(R.GATES.COST_STRESS));
+      const noShort = R.NO_SHORT || [];
+      const returns = sleeveReturns(u.panel, { ...opts(1), noShort });
+      const normal = runDaily(u.panel, blendStrategy(u.panel, { returns, noShort }), opts(1));
+      const stress = runDaily(u.panel, blendStrategy(u.panel, { returns, noShort }), opts(R.GATES.COST_STRESS));
       runs.push({
         family: 'blend:trend+momentum+hold',
         name: 'blend:trend+momentum+hold',
-        title: 'Blend: diversified trend + cross-asset momentum + SPY, equal risk',
+        title: 'Blend: diversified trend + cross-asset momentum + SPY, equal risk, monthly',
         source: 'Asness, Moskowitz and Pedersen, Value and Momentum Everywhere, 2013 (combining premia)',
         published: true,
         u,
         returns: normal.returns,
         entries: normal.entries,
         turns: normal.turns,
-        dates: trend.dates,
+        dates: normal.dates,
         stress: stress.returns,
       });
     }

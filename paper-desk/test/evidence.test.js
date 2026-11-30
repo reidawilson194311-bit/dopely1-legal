@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runDaily, fixedMix, blendEqualRisk } from '../src/research/backtest.js';
+import { runDaily, fixedMix } from '../src/research/backtest.js';
 import { makePanel } from '../src/research/history.js';
-import { indicators, trendTargets, multiAssetVariants, portfolioVol, EVIDENCE, TIER_ORDER } from '../src/research/strategies.js';
+import { indicators, trendTargets, rotationTargets, multiAssetVariants, portfolioVol, EVIDENCE, TIER_ORDER } from '../src/research/strategies.js';
+import { sleeveReturns, sleeveWeights, blendTargets, blendStrategy, BLEND_START } from '../src/research/blend.js';
 import { sharpePrecision } from '../src/research/validate.js';
 
 const day = (i) => new Date(Date.UTC(2016, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
@@ -65,15 +66,59 @@ test('the multi-asset variants are the published design plus a small grid, and r
   }
 });
 
-test('equal-risk blend leans toward the calmer strategy, decided on past data only', () => {
+test('equal-risk sleeves lean toward the calmer one, decided on past data only', () => {
   const n = 100;
-  const calm = { returns: Array.from({ length: n }, (_, i) => (i % 2 ? 0.001 : -0.001)), entries: Array(n).fill(0), turns: Array(n).fill(0) };
-  const wild = { returns: Array.from({ length: n }, (_, i) => (i % 2 ? 0.003 : -0.003)), entries: Array(n).fill(1), turns: Array(n).fill(0.1) };
-  const b = blendEqualRisk([calm, wild], 20);
-  assert.ok(Math.abs(b.returns[0] - 0.5 * (calm.returns[0] + wild.returns[0])) < 1e-12, 'equal weights before there is history');
+  const calm = Array.from({ length: n }, (_, i) => (i % 2 ? 0.001 : -0.001));
+  const wild = Array.from({ length: n }, (_, i) => (i % 2 ? 0.003 : -0.003));
+  assert.equal(sleeveWeights([calm, wild], 10, 20), null, 'no weights before a full window');
   // With 3x the swings, the wild one gets a quarter of the weight.
-  assert.ok(Math.abs(b.returns[50] - (0.75 * calm.returns[50] + 0.25 * wild.returns[50])) < 1e-9);
-  assert.ok(Math.abs(b.turns[50] - 0.025) < 1e-9);
+  const w = sleeveWeights([calm, wild], 50, 20);
+  assert.ok(Math.abs(w[0] - 0.75) < 1e-9 && Math.abs(w[1] - 0.25) < 1e-9);
+  // Day 50's decision reads returns up to index 49 (day 50), nothing after.
+  const later = [...wild];
+  for (let i = 50; i < n; i++) later[i] = 0.5;
+  assert.deepEqual(sleeveWeights([calm, later], 50, 20), w);
+  // A sleeve that held nothing the whole window gets nothing.
+  assert.deepEqual(sleeveWeights([calm, Array(n).fill(0)], 50, 20), [1, 0]);
+});
+
+test('momentum rotation: the k strongest over the lookback, a 1/k share each', () => {
+  const n = 300;
+  const p = panelOf({ A: trending(n, 0.002), B: trending(n, 0.001), C: trending(n, -0.001), D: trending(n, 0.003) });
+  const ind = indicators(p);
+  assert.deepEqual(rotationTargets(p, ind, 299, { lookback: 252, k: 2 }), { D: 0.5, A: 0.5 });
+  assert.deepEqual(Object.keys(rotationTargets(p, ind, 299, { lookback: 252, k: 4, absolute: true })).sort(), ['A', 'B', 'D']);
+});
+
+test('the blend nets three equal-risk sleeves into one unlevered book, monthly', () => {
+  const n = 420;
+  const p = panelOf({
+    SPY: trending(n, 0.0006, 0.008),
+    QQQ: trending(n, 0.0009, 0.012),
+    TLT: trending(n, -0.0005, 0.006),
+    GLD: trending(n, 0.0004, 0.01),
+    UUP: trending(n, -0.0002, 0.003),
+  });
+  const ind = indicators(p);
+  const returns = sleeveReturns(p, { costRate: 0.0008, borrowRate: 0.01 });
+  assert.equal(returns.length, 3);
+  assert.equal(blendTargets(p, ind, BLEND_START - 1, { returns }), null, 'not before a year of signals plus a risk window');
+  const t = n - 2;
+  const b = blendTargets(p, ind, t, { returns });
+  assert.ok(Math.abs(b.sleeveWeights.reduce((a, x) => a + x, 0) - 1) < 1e-12);
+  // Fund by fund, the book is the sleeves added up at their weights.
+  for (const s of p.symbols) {
+    const want = b.sleeves.reduce((a, sl, k) => a + b.sleeveWeights[k] * (sl[s] || 0), 0);
+    assert.ok(Math.abs((b.weights[s] || 0) - want) < 1e-12, s);
+  }
+  assert.ok(b.weights.TLT < 0, 'the falling bond fund is short');
+  assert.ok(b.weights.SPY > b.sleeves[0].SPY * b.sleeveWeights[0], 'SPY is held by more than one sleeve');
+  assert.ok(Object.values(b.weights).reduce((a, x) => a + Math.abs(x), 0) <= 1 + 1e-9, 'no leverage');
+  // As a strategy: nothing until it can decide, then a trade every 21 days.
+  const r = runDaily(p, blendStrategy(p, { returns }), { costRate: 0.0008, borrowRate: 0.01 });
+  const tradeDays = r.turns.map((x, i) => (x > 0 ? i : -1)).filter((i) => i >= 0);
+  assert.equal(tradeDays[0], BLEND_START);
+  assert.ok(tradeDays.every((d, i) => i === 0 || d - tradeDays[i - 1] === 21));
 });
 
 test('a 60/40 mix is the yardstick for the multi-asset universe', () => {

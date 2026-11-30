@@ -102,6 +102,20 @@ export function indicators(panel) {
 const live = (panel, t) => panel.symbols.filter((s) => panel.close[s][t] != null);
 
 /**
+ * Momentum rotation's book on day t: the k strongest over the last `lookback`
+ * days, a 1/k share each; with `absolute`, only those that are up at all.
+ * (Jegadeesh and Titman 1993; Antonacci's dual momentum.)
+ */
+export function rotationTargets(panel, ind, t, { lookback, k, absolute = false }) {
+  const ranked = live(panel, t)
+    .map((s) => ({ s, r: ind.ret(s, lookback, t) }))
+    .filter((x) => x.r != null && (!absolute || x.r > 0))
+    .sort((a, b) => b.r - a.r)
+    .slice(0, k);
+  return Object.fromEntries(ranked.map((x) => [x.s, 1 / k]));
+}
+
+/**
  * Turn a set of symbols to hold into weights: equal, or scaled down for
  * volatile ones so each aims at targetVol (never above an equal share).
  */
@@ -180,13 +194,8 @@ export function dailyVariants({ universe, periodsPerYear, targetVol }) {
           let last = -Infinity;
           return (t) => {
             if (t - last < 21) return null;
-            const ranked = live(panel, t)
-              .map((s) => ({ s, r: ind.ret(s, lookback, t) }))
-              .filter((x) => x.r != null && (!absolute || x.r > 0))
-              .sort((a, b) => b.r - a.r)
-              .slice(0, k);
             last = t; // nothing qualifying means holding cash
-            return Object.fromEntries(ranked.map((x) => [x.s, 1 / k]));
+            return rotationTargets(panel, ind, t, { lookback, k, absolute });
           };
         });
       }

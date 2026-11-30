@@ -14,7 +14,7 @@ on:
   # Retired from the schedule: the research on day trading (Barber and Odean
   # 2000; Barber, Lee, Liu and Odean 2014; Chague et al.) says short-horizon
   # trading like this loses after costs, and the Alpaca paper account now
-  # belongs to the evidence-backed trend desk. It can still be run by hand.
+  # belongs to the evidence-backed desk. It can still be run by hand.
   workflow_dispatch:
 
 permissions:

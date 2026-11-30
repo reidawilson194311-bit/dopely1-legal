@@ -127,30 +127,3 @@ export function fixedMix(panel, mix, { costRate, every = 21 }) {
     { costRate },
   );
 }
-
-/**
- * Several strategies' daily returns combined with equal risk: each weighted by
- * the inverse of its volatility over the previous `lookback` days, decided on
- * yesterday's data. Returns the combined series, entries and turnover.
- */
-export function blendEqualRisk(parts, lookback = 63) {
-  const n = parts[0].returns.length;
-  const returns = [];
-  const entries = [];
-  const turns = [];
-  for (let i = 0; i < n; i++) {
-    const vols = parts.map((p) => {
-      const win = p.returns.slice(Math.max(0, i - lookback), i);
-      if (win.length < 20) return null;
-      const m = win.reduce((a, b) => a + b, 0) / win.length;
-      return Math.sqrt(win.reduce((a, b) => a + (b - m) ** 2, 0) / (win.length - 1));
-    });
-    const inv = vols.map((v) => (v ? 1 / v : 0));
-    const total = inv.reduce((a, b) => a + b, 0);
-    const w = total > 0 ? inv.map((x) => x / total) : parts.map(() => 1 / parts.length);
-    returns.push(parts.reduce((a, p, k) => a + w[k] * p.returns[i], 0));
-    entries.push(parts.reduce((a, p) => a + (p.entries?.[i] || 0), 0));
-    turns.push(parts.reduce((a, p, k) => a + w[k] * (p.turns?.[i] || 0), 0));
-  }
-  return { returns, entries, turns };
-}
