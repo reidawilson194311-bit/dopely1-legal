@@ -11,9 +11,11 @@ name: paper desk
 
 on:
   schedule:
-    # 23:17 UTC: 40 minutes of watching, entries until about 04:42 UTC, report
-    # about 04:52. Off the hour, because scheduled runs on the hour start late.
-    - cron: '17 23 * * *'
+    # 07:03 UTC is 11:03pm Pacific: 40 minutes of watching, entries 11:45pm to
+    # 4:30am, report about 4:40am. Cron is always UTC, so from mid-March to
+    # early November (daylight time) all of this runs an hour later.
+    # Off the hour, because scheduled runs on the hour start late.
+    - cron: '3 7 * * *'
   workflow_dispatch:
     inputs:
       hours:
@@ -39,6 +41,8 @@ jobs:
       run:
         working-directory: paper-desk
     env:
+      # Reports and the results page show Pacific times.
+      TZ: America/Los_Angeles
       SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
