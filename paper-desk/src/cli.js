@@ -80,7 +80,7 @@ async function main() {
   npm run report [-- --night N] the report for the last (or Nth) night
   npm run tune   [-- --night N] which setting would have changed last night
   npm run telegram              find your chat id and send a test message
-  node src/cli.js trend-rebalance [--dry-run] [--out DIR]   the evidence-backed trend desk's weekly paper rebalance
+  node src/cli.js trend-rebalance [--dry-run] [--force] [--history DIR] [--out DIR]   the trend desk's monthly paper rebalance
   node src/cli.js trend-page DIR   the trend desk's page from a folder of rebalance files
   npm run research              backtest every written-down strategy and put it through the Validator
                   [--quick]     a few coins and a month of 5-minute bars, to try it out
@@ -388,8 +388,9 @@ function readTrend(dir) {
  */
 async function trendRebalance() {
   const R = JSON.parse(readFileSync(join(ROOT, 'settings-research.json'), 'utf8'));
-  const r = await rebalanceTrend({ settings: R, e, dryRun: Boolean(flag('dry-run')) });
   const past = readTrend(flag('history') === true ? undefined : flag('history'));
+  const lastRebalance = past.filter((x) => !x.dryRun && !x.skipReason).at(-1) || null;
+  const r = await rebalanceTrend({ settings: R, e, dryRun: Boolean(flag('dry-run')), force: Boolean(flag('force')), lastRebalance });
   const perf = trendPerformance([...past, r]);
   const msg = trendMessage(r, perf);
   console.log(msg);

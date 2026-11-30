@@ -46,7 +46,7 @@ So, in order:
 
 | Desk | Status | What it does | Runs |
 |---|---|---|---|
-| `trend` | **Evidence-backed, primary** | Diversified trend following, long and short, across 23 ETFs (stocks, bonds, commodities, currencies), 10% volatility target, on the Alpaca **paper** account | Mondays about 7:20am Pacific |
+| `trend` | **Evidence-backed, primary** | Diversified trend following, long and short, across 23 ETFs (stocks, bonds, commodities, currencies), 10% volatility target, on the Alpaca **paper** account | Checked Mondays about 7:20am Pacific; rebalances on the first Monday of each month |
 | research | **Primary** | Tests every idea on history; the leaderboard is sorted by evidence | Saturdays 10:17am Pacific |
 | `meme` | Control, ends 14 Dec | New Solana memecoins, real Jupiter quotes plus the article's fees (~7% round trip) | Overnight |
 | `crypto` | Control, ends 14 Dec | BTC, ETH, SOL and others at the live bid/ask with a 0.6% taker fee (~1.3% round trip) | Overnight |
@@ -58,7 +58,10 @@ Every desk tags its Telegram messages (`[TREND]`, `[RESEARCH]`, `[MEME]`,
 ## The trend desk
 
 `src/trend/rebalance.js`, using the same `trendTargets` the research desk
-tests, so what trades is what was tested. Every Monday after the open:
+tests, so what trades is what was tested. It's checked every Monday after the
+open and rebalances on the first Monday of each month. Hurst et al. work from
+monthly data, and weekly re-sizing churned about the whole book every month in
+the backtest. On the other Mondays it sends a one-line status. Each rebalance:
 
 1. It reads daily bars up to Friday's close for 23 ETFs: US, foreign and
    emerging stocks; Treasuries, inflation-linked, corporate and foreign bonds;
@@ -72,7 +75,9 @@ tests, so what trades is what was tested. Every Monday after the open:
 4. It moves the Alpaca **paper** account there with market orders in whole
    shares. A position that flips is closed, then reopened. Changes under 0.5% of
    the book are skipped, to avoid churning (the buy/hold-spread idea from
-   Novy-Marx & Velikov). Anything Alpaca can't short is held flat instead.
+   Novy-Marx & Velikov). Funds Alpaca can't short (`NO_SHORT` in
+   `settings-research.json`: the currency and foreign-bond trusts) are long or
+   flat only, in the research and on the paper account alike.
 5. It saves the rebalance to `trend/` on the results branch, with performance
    since the start against SPY and a 60/40 mix, and sends a `[TREND]` message.
 
@@ -244,9 +249,10 @@ npm run research -- --quick   # 3 coins and a month of 5-minute bars, to try it 
 - **Evidence-backed designs**, on 23 multi-asset ETFs (stocks, bonds,
   commodities, currencies), measured against a 60/40 stocks-and-bonds mix:
   - diversified trend following as the long-run research does it (long/short,
-    1-, 3- and 12-month signals, sized by risk, 10% volatility target), as
-    published and in a small grid (long-only versus long/short, weekly versus
-    monthly)
+    1-, 3- and 12-month signals, sized by risk, 10% volatility target, monthly
+    as in the paper), as published and in a small grid (long-only versus
+    long/short, weekly versus monthly). Funds in `NO_SHORT` are long or flat
+    only, as on the paper account
   - **a blend** of that trend book, cross-asset momentum and plain SPY,
     combined with equal risk and judged as one strategy (Asness, Moskowitz &
     Pedersen 2013)
@@ -316,8 +322,10 @@ year.
 
 - **Trend desk, Mondays** (`.github/workflows/paper-desk-trend.yml`): about
   10:20am New York, 7:20am Pacific, all year, including across clock changes.
-  Rebalances the Alpaca paper account. *Run workflow* with **dry run** ticked
-  works out the orders without sending any.
+  Rebalances the Alpaca paper account on the first Monday of each month and
+  sends a status on the others. *Run workflow* with **dry run** ticked works out
+  the orders without sending any; **force** rebalances even if the month is
+  already done.
 - **Research, Saturdays** (`.github/workflows/paper-desk-research.yml`): 10:17am
   Pacific.
 - **Controls, overnight until 14 December** (`.github/workflows/paper-desk.yml`):
