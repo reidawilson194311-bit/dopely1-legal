@@ -122,6 +122,9 @@ time zone, change the cron line and `TZ` in the workflow.
 - **Results:** the `paper-desk-results` branch. Its README totals every night,
   and `nights/` has each night's full report and tuning notes.
 - **Run one now:** Actions → paper desk → Run workflow.
+- **Check the connections:** Actions → paper desk connection test → Run
+  workflow. In about a minute it sends one Telegram message and checks every
+  data source, including the exact holder check if `SOLANA_RPC_URL` is set.
 - **Phone alerts and exact holder checks:** add the repository secrets
   `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `SOLANA_RPC_URL` (Settings →
   Secrets and variables → Actions).
