@@ -1,18 +1,10 @@
 # Paper desk results
 
-Paper trading only: no wallet and no real money. The process puts the strongest outside evidence first.
+Paper trading only: no wallet and no real money. Every night starts fresh at the same stack.
+Times are UTC. Each night has its full report and tuning notes in `nights/`.
 
-**[Research leaderboard](research/)**: every strategy tested on history, sorted by strength of outside evidence.
+**1 night: $68.00 in, $66.29 out, 0.97x. 0 of 1 finished above their start. Fees paid $0.59.**
 
-## Control desks
-
-The original short-horizon desks, which the evidence says lose after costs. They run as a two-week control to check that paper results match the backtest, then stop.
-Every session starts fresh at the same stack, so the totals add up separate sessions, not one growing account.
-
-| Desk | Sessions | In → out | x | Sessions up | Trades · avg trade after fees | Fees |
-|---|---|---|---|---|---|---|
-| [Memecoin desk (Solana)](meme/) | no finished nights yet | | | | | |
-| [Crypto desk (majors on Coinbase data)](crypto/) | no finished nights yet | | | | | |
-| [Stocks desk (Alpaca paper account)](stocks/) | no finished days yet | | | | | |
-
-Tap a desk for every session and its full report. A single session proves nothing either way: look for the same answer over weeks.
+| Night | Entries (UTC) | Start | Final | x | Trades | Green / Red | Fees | Pools | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-30-run1 | 03:40-08:25 | $68.00 | $66.29 | 0.97x | 1 | 0 / 1 | $0.59 | 6,957 |  |

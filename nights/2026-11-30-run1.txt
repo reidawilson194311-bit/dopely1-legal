@@ -1,0 +1,20 @@
+NIGHT 1 03:40 -> 08:25 (4h 45m) · PAPER · holders via geckoterminal
+pools 6,957 · coins 6,530 · trades 1 · 0 green / 1 red · reds -$1.71 · worst -$1.71 ($ANSEM)
+best: no green trade
+fees paid $0.59 (venue + network, both sides) · exits stop 1
+scanner kills, latest reason per coin: liq < $35K 6,407 · no pair on DexScreener yet 63 · top10 > 20% 25 · error (geckoterminal) 23 · top10 unknown 6 · freeze auth on 2
+analyst: 4 coins scored · 2 passed · weakest part of the rest: turnover 1, flow 1
+chain $68.00 -> $66.29
+final $66.29 · 0.97x
+
+TUNING · night 1 · 1 closed trades
+1. scanner turned away the most: 6528 coins. Top reasons: liq < $35K (6407), no pair on DexScreener yet (63)
+2. worst reds: $ANSEM -$1.71 (score 82, weakest move, exit stop, -11.4%)
+3. actual closed P&L -$1.71. Same night, one setting changed (estimates):
+   STOP_PCT -8             -$1.71  +$0.00
+   STOP_PCT -6             -$1.65  +$0.06
+   TRAIL_PCT 10            -$1.71  +$0.00
+   TRAIL_PCT 14            -$1.71  +$0.00
+   ANALYST_PASS 76         -$1.71  +$0.00  (skips 0 trades)
+4. suggestion: STOP_PCT -6, worth about $0.06 on this one night. One night is not evidence; look for the same answer several nights running.
+5. nothing applied. Change settings.json, or /pass /stop /trail in Telegram.
