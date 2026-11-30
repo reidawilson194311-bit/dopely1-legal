@@ -88,3 +88,20 @@ export function benchmark(panel, { costRate, startIndex = 0, every = 21 }) {
     { costRate, startIndex },
   );
 }
+
+/**
+ * Buy one asset the first day it trades and hold it: the plain "do nothing
+ * clever" yardstick (SPY for ETFs, BTC for crypto), as the article uses.
+ */
+export function holdOne(panel, symbol, { costRate }) {
+  let bought = false;
+  return runDaily(
+    panel,
+    (t) => {
+      if (bought || !panel.close[symbol]?.[t]) return null;
+      bought = true;
+      return { [symbol]: 1 };
+    },
+    { costRate },
+  );
+}

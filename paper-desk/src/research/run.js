@@ -1,6 +1,6 @@
 import { coinbaseHistory, alpacaHistory, makePanel } from './history.js';
-import { runDaily, benchmark } from './backtest.js';
-import { dailyVariants } from './strategies.js';
+import { runDaily, benchmark, holdOne } from './backtest.js';
+import { dailyVariants, publishedVariants } from './strategies.js';
 import { scoreSeries, intradayVariants, intradayDaily } from './intraday.js';
 import { walkForward, judge, sharpeVariance } from './validate.js';
 import { cagr, annualSharpe, maxDrawdown } from './stats.js';
@@ -31,6 +31,7 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
     periodsPerYear: 365,
     costRate: R.CRYPTO_COST_RATE,
     targetVol: R.CRYPTO_TARGET_VOL,
+    benchSymbol: R.CRYPTO_BENCHMARK,
     isLen: R.WF_IS_YEARS * 365,
     oosLen: Math.round((R.WF_OOS_MONTHS / 12) * 365),
   });
@@ -49,6 +50,7 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
       periodsPerYear: 252,
       costRate: R.ETF_COST_RATE,
       targetVol: R.ETF_TARGET_VOL,
+      benchSymbol: R.ETF_BENCHMARK,
       isLen: R.WF_IS_YEARS * 252,
       oosLen: Math.round((R.WF_OOS_MONTHS / 12) * 252),
     });
@@ -57,10 +59,16 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
   // Every daily variant on every universe, at normal and at stressed costs.
   const runs = [];
   for (const u of universes) {
-    const bench = benchmark(u.panel, { costRate: u.costRate });
-    u.benchmark = bench;
+    // The yardstick: buy and hold one asset (SPY, BTC), or the whole universe if it is missing.
+    const single = u.panel.symbols.includes(u.benchSymbol);
+    u.benchmark = single ? holdOne(u.panel, u.benchSymbol, { costRate: u.costRate }) : benchmark(u.panel, { costRate: u.costRate });
+    u.benchName = single ? `${u.benchSymbol.replace('-USD', '')} buy and hold` : 'equal-weight buy and hold';
     log(`${u.label}: ${u.panel.symbols.length} symbols, ${u.panel.dates.length} days (${u.panel.dates[0]} to ${u.panel.dates.at(-1)})`);
-    for (const v of dailyVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear, targetVol: u.targetVol })) {
+    const variants = [
+      ...dailyVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear, targetVol: u.targetVol }),
+      ...publishedVariants({ universe: u.universe, symbols: u.panel.symbols }),
+    ];
+    for (const v of variants) {
       const normal = runDaily(u.panel, v.make(u.panel), { costRate: u.costRate });
       const stress = runDaily(u.panel, v.make(u.panel), { costRate: u.costRate * R.GATES.COST_STRESS });
       runs.push({ ...v, u, returns: normal.returns, entries: normal.entries, dates: normal.dates, stress: stress.returns });
@@ -89,6 +97,11 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
       oosLen: quick ? 5 : R.INTRADAY_WF_OOS_DAYS,
       panel: { dates: dayList },
     };
+    const crypto = universes.find((x) => x.universe === 'crypto');
+    if (crypto?.benchmark) {
+      u.benchmark = crypto.benchmark;
+      u.benchName = crypto.benchName;
+    }
     universes.push(u);
     for (const v of intradayVariants(liveCrypto)) {
       const normal = intradayDaily({ barsBySymbol, scoresBySymbol, days: dayList, params: v.params, settings: liveCrypto });
@@ -122,9 +135,16 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
       const wf = walkForward({ dates, variants: vs, isLen: u.isLen, oosLen: u.oosLen });
       const wfStress = walkForward({ dates, variants: vs.map((v) => ({ ...v, returns: v.stress })), isLen: u.isLen, oosLen: u.oosLen });
       let bench = null;
+      let training = null;
       if (u.benchmark) {
         const byDate = new Map(u.benchmark.dates.map((d, i) => [d, u.benchmark.returns[i]]));
         bench = wf.dates.map((d) => byDate.get(d) ?? 0);
+        // Training years: what the first window's pick did on the years it was picked from.
+        const first = vs.find((v) => v.name === wf.windows[0]?.pick);
+        if (first) {
+          const isDates = dates.slice(0, u.isLen);
+          training = { strategy: first.returns.slice(0, u.isLen), bench: isDates.map((d) => byDate.get(d) ?? 0) };
+        }
       }
       if (!wf.returns.length) continue;
       const j = judge({
@@ -137,8 +157,19 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
         gates: R.GATES,
         risk: R.RISK,
         benchmark: bench,
+        training,
       });
-      families.push({ universe: u.universe, label: u.label, family, variants: vs.length, ...j });
+      families.push({
+        universe: u.universe,
+        label: u.label,
+        family,
+        title: vs[0].title || null,
+        source: vs[0].source || null,
+        published: Boolean(vs[0].published),
+        benchName: u.benchName || null,
+        variants: vs.length,
+        ...j,
+      });
     }
   }
   return {
@@ -158,11 +189,25 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
 const pct = (x, d = 1) => (x == null ? '–' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(d)}%`);
 const num = (x, d = 2) => (x == null ? '–' : x.toFixed(d));
 
+const yesNo = (b) => (b ? 'yes' : 'no');
+const worstText = (w) =>
+  w ? `worst year ${w.year.label}${w.year.partial ? ' (part)' : ''} ${pct(w.year.ret)}, worst month ${w.month.label} ${pct(w.month.ret)}` : '';
+/** One line on the benchmark verdict: what it beat, and on which years. */
+const vsText = (f) => {
+  const v = f.vsBenchmark;
+  if (!v) return null;
+  const t = v.training ? `; training years: growth ${yesNo(v.training.growth)}, Sharpe ${yesNo(v.training.sharpe)}` : '';
+  return `vs ${f.benchName}: ${v.label} (unseen years: growth ${yesNo(v.unseen.growth)}, Sharpe ${yesNo(v.unseen.sharpe)}${t})`;
+};
+const name = (f) => (f.title ? `${f.title} [as published]` : f.family);
+
 /** The plain-text report: what passed, then every family with each gate. */
 export function researchReport(res) {
   const passed = res.families.filter((f) => f.verdict === 'PASS');
+  const count = (label) => res.families.filter((f) => f.vsBenchmark?.label === label).length;
   const lines = [
-    `RESEARCH ${res.ranAt.slice(0, 10)} · ${res.trials} variants tried · ${passed.length} of ${res.families.length} families passed${res.quick ? ' · QUICK RUN (short history, not a verdict)' : ''}`,
+    `RESEARCH ${res.ranAt.slice(0, 10)} · ${res.trials} variants tried · ${passed.length} of ${res.families.length} passed every gate${res.quick ? ' · QUICK RUN (short history, not a verdict)' : ''}`,
+    `against just holding: ${count('VALIDATED')} validated, ${count('TRADE-OFF')} trade-off, ${count('NO EDGE')} no edge`,
     ...res.universes.map((u) => `  ${u.label}: ${u.from} to ${u.to}, ${u.days} days${u.symbols ? `, ${u.symbols} symbols` : ''}`),
     '',
   ];
@@ -174,42 +219,59 @@ export function researchReport(res) {
     );
   }
   for (const f of res.families) {
-    lines.push(`${f.verdict === 'PASS' ? 'PASS' : 'fail'}  ${f.family} on ${f.label} (${f.variants} variants)`);
+    lines.push(`${f.verdict === 'PASS' ? 'PASS' : 'fail'}  ${name(f)} on ${f.label}${f.published ? '' : ` (${f.variants} variants)`}`);
+    if (f.source) lines.push(`      source: ${f.source}`);
     lines.push(
       `      out of sample ${f.oos.from} to ${f.oos.to}: ${f.oos.days >= 180 ? `${pct(f.oos.cagr)} a year` : `${pct(f.oos.total)} over ${f.oos.days} days`}, Sharpe ${num(f.oos.sharpe)}, worst drawdown ${pct(f.oos.maxDrawdown)}, ${f.oos.trades} trades`,
+      `      ${worstText(f.worst)}`,
     );
-    if (f.benchmark) lines.push(`      buy and hold, same days: ${pct(f.benchmark.cagr)} a year, Sharpe ${num(f.benchmark.sharpe)}, worst drawdown ${pct(f.benchmark.maxDrawdown)}`);
+    if (f.benchmark) {
+      lines.push(
+        `      ${f.benchName}, same days: ${pct(f.benchmark.cagr)} a year, Sharpe ${num(f.benchmark.sharpe)}, worst drawdown ${pct(f.benchmark.maxDrawdown)}, ${worstText(f.benchmark.worst)}`,
+        `      ${vsText(f)}`,
+      );
+    }
     for (const g of f.gates) {
       const v = typeof g.value === 'number' ? (Number.isInteger(g.value) ? String(g.value) : num(g.value)) : '–';
       lines.push(`      ${g.pass ? '✓' : '✗'} ${g.gate}: ${v} (needs ${g.need})`);
     }
     if (f.sizing) lines.push(`      Risk Manager: hold about ${Math.round(f.sizing.exposure * 100)}% of the account in it (vol ${pct(f.sizing.vol, 0)}, quarter-Kelly capped)`);
-    lines.push(`      settings picked most often: ${f.mostPicked}`, '');
+    if (!f.published) lines.push(`      settings picked most often: ${f.mostPicked}`);
+    lines.push('');
   }
   lines.push(
     passed.length
-      ? `Next: ${passed.map((f) => `${f.family} on ${f.universe}`).join(', ')} can move to paper trading.`
-      : 'Nothing passed. That is a useful answer: none of these rules showed an edge that survives costs, unseen data and the number of ideas tried.',
+      ? `Next: ${passed.map((f) => `${name(f)} on ${f.universe}`).join(', ')} can move to paper trading.`
+      : 'Nothing passed every gate. That is a useful answer: none of these rules showed an edge that survives costs, unseen data and the number of ideas tried.',
+    'TRADE-OFF means it beat just holding on growth or on Sharpe in the unseen years, but not both: usually the same growth with a smaller crash.',
   );
   return lines.join('\n');
 }
 
 /** The research page on the results branch: one row per family, latest run. */
 export function researchPage(res) {
-  const rows = res.families.map(
-    (f) =>
-      `| ${f.verdict === 'PASS' ? '**PASS**' : 'fail'} | ${f.family} | ${f.universe} | ${f.oos.days >= 180 ? pct(f.oos.cagr) : `${pct(f.oos.total)} in ${f.oos.days}d`} | ${num(f.oos.sharpe)} | ${pct(f.oos.maxDrawdown, 0)} | ${f.benchmark ? `${pct(f.benchmark.cagr)} / ${num(f.benchmark.sharpe)}` : '–'} | ${num(f.dsr.dsr)} | ${f.gates[3].value == null ? '–' : num(f.gates[3].value)} | ${f.oos.trades} | ${f.gates.filter((g) => g.pass).length}/${f.gates.length} |`,
-  );
+  const rows = res.families.map((f) => {
+    const ret = f.oos.days >= 180 ? pct(f.oos.cagr) : `${pct(f.oos.total)} in ${f.oos.days}d`;
+    const bench = f.benchmark ? `${pct(f.benchmark.cagr)} / ${num(f.benchmark.sharpe)} / ${pct(f.benchmark.maxDrawdown, 0)}` : '–';
+    const pboGate = f.gates.find((g) => g.gate === 'probability of overfitting');
+    const year = f.worst?.year ? `${f.worst.year.label}${f.worst.year.partial ? '*' : ''} ${pct(f.worst.year.ret, 0)}` : '–';
+    return `| ${f.verdict === 'PASS' ? '**PASS**' : 'fail'} | ${f.vsBenchmark ? (f.vsBenchmark.label === 'NO EDGE' ? 'no edge' : `**${f.vsBenchmark.label.toLowerCase()}**`) : '–'} | ${f.title ? `${f.title} *(as published)*` : f.family} | ${f.universe} | ${ret} | ${num(f.oos.sharpe)} | ${pct(f.oos.maxDrawdown, 0)} | ${year} | ${bench} | ${num(f.dsr.dsr)} | ${pboGate?.value == null ? 'n/a' : num(pboGate.value)} | ${f.oos.trades} | ${f.gates.filter((g) => g.pass).length}/${f.gates.length} |`;
+  });
+  const benches = [...new Set(res.families.map((f) => f.benchName && `${f.universe}: ${f.benchName}`).filter(Boolean))].join(' · ');
   return [
     '# Research desk: leaderboard',
     '',
     `Latest run ${res.ranAt.slice(0, 16).replace('T', ' ')} UTC · ${res.trials} variants tried · nothing here trades.`,
     '',
-    'A family passes only if it clears every gate: profitable after costs on data it never saw (walk-forward), up in most windows, a deflated Sharpe that rules out luck given every variant tried, a low probability of overfitting, still profitable at double costs, and enough trades. Only a pass moves on to paper trading.',
+    '**Gates** (PASS or fail): a strategy passes only if it clears every one. It must be profitable after costs on data it never saw (walk-forward), up in most windows, have a deflated Sharpe that rules out luck given every variant tried, a low probability of overfitting, still make money at double costs, and have enough trades. Only a PASS moves on to paper trading.',
     '',
-    '| Verdict | Family | Market | OOS return/yr | OOS Sharpe | Worst drawdown | Buy & hold return / Sharpe | Deflated Sharpe | Overfit prob. | Trades | Gates |',
-    '|---|---|---|---|---|---|---|---|---|---|---|',
+    `**Vs just holding** (${benches}): *validated* beat it on growth AND Sharpe in the training and the unseen years; *trade-off* beat it on one of the two in the unseen years, usually the same growth with a smaller crash; *no edge* beat it on neither.`,
+    '',
+    '| Gates | Vs holding | Strategy | Market | Return/yr, unseen | Sharpe | Worst drawdown | Worst year | Holding: return / Sharpe / drawdown | Deflated Sharpe | Overfit prob. | Trades | Gates passed |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...rows,
+    '',
+    '*as published*: run exactly as its author wrote it, untuned. \\* the worst year is a part year.',
     '',
     res.liveDeskRules
       ? `The live crypto desk's own settings, on ${res.liveDeskRules.days} days of 5-minute bars: ${res.liveDeskRules.trades} trades, ${pct(res.liveDeskRules.total)} over the period, worst drawdown ${pct(res.liveDeskRules.maxDrawdown)}.`

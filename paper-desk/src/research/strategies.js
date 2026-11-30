@@ -210,3 +210,89 @@ export function dailyVariants({ universe, periodsPerYear, targetVol }) {
   }
   return out;
 }
+
+/** True on the first trading day of a month: published monthly rules decide then and trade the next open. */
+const monthStart = (panel, t) => t > 0 && panel.dates[t].slice(0, 7) !== panel.dates[t - 1].slice(0, 7);
+
+/**
+ * Famous rules run exactly as their authors wrote them, untuned. Each is its
+ * own one-variant family, so nothing is picked with hindsight, and each still
+ * counts as a trial against everything else.
+ */
+export function publishedVariants({ universe, symbols }) {
+  const has = (...list) => list.every((s) => symbols.includes(s));
+  const out = [];
+  const add = (key, title, source, make) => out.push({ family: `as-published:${key}`, name: `as-published:${key}`, title, source, params: {}, universe, published: true, make });
+
+  if (universe === 'etf' && has('SPY', 'EFA', 'IEF', 'VNQ', 'DBC')) {
+    // Faber (2007): five asset classes, each held only while above its 10-month average, checked monthly.
+    add('faber-10-month', 'Faber 10-month timing, 5 asset classes', 'Faber, A Quantitative Approach to Tactical Asset Allocation, 2007', (panel) => {
+      const ind = indicators(panel);
+      const five = ['SPY', 'EFA', 'IEF', 'VNQ', 'DBC'];
+      return (t) => {
+        if (!monthStart(panel, t)) return null;
+        return Object.fromEntries(five.filter((s) => (ind.sma(s, 210)[t] ?? Infinity) < panel.close[s][t]).map((s) => [s, 1 / 5]));
+      };
+    });
+  }
+  if (universe === 'etf' && has('SPY', 'EFA', 'IEF')) {
+    // Antonacci's Global Equities Momentum (2014): if US stocks beat cash over 12 months,
+    // hold the stronger of US and foreign stocks; otherwise hold bonds. Cash earns 0 here.
+    add('antonacci-gem', 'Antonacci dual momentum (GEM)', 'Antonacci, Dual Momentum Investing, 2014', (panel) => {
+      const ind = indicators(panel);
+      return (t) => {
+        if (!monthStart(panel, t)) return null;
+        const us = ind.ret('SPY', 252, t);
+        const intl = ind.ret('EFA', 252, t);
+        if (us == null || intl == null) return null;
+        if (us <= 0) return { IEF: 1 };
+        return intl > us ? { EFA: 1 } : { SPY: 1 };
+      };
+    });
+  }
+  if (universe === 'etf' && has('SPY')) {
+    // Connors (2008): S&P above its 200-day average and RSI(2) under 10, sell when it closes above its 5-day average.
+    add('connors-rsi2-spy', 'Connors RSI(2) on SPY', 'Connors and Alvarez, Short Term Trading Strategies That Work, 2008', (panel) => {
+      const ind = indicators(panel);
+      let held = false;
+      return (t) => {
+        const c = panel.close.SPY[t];
+        if (c == null) return null;
+        const want = held ? !(c > (ind.sma('SPY', 5)[t] ?? Infinity)) : c > (ind.sma('SPY', 200)[t] ?? Infinity) && (ind.rsi('SPY', 2)[t] ?? 100) < 10;
+        if (want === held) return null;
+        held = want;
+        return want ? { SPY: 1 } : {};
+      };
+    });
+  }
+  const crossAsset = universe === 'etf' ? 'SPY' : universe === 'crypto' ? 'BTC-USD' : null;
+  if (crossAsset && has(crossAsset)) {
+    // The golden cross: hold while the 50-day average is above the 200-day.
+    add(`golden-cross-${crossAsset.split('-')[0].toLowerCase()}`, `Golden cross on ${crossAsset}`, 'chartist rule, 50/200-day averages', (panel) => {
+      const ind = indicators(panel);
+      let held = false;
+      return (t) => {
+        const fast = ind.sma(crossAsset, 50)[t];
+        const slow = ind.sma(crossAsset, 200)[t];
+        if (fast == null || slow == null) return null;
+        const want = fast > slow;
+        if (want === held) return null;
+        held = want;
+        return want ? { [crossAsset]: 1 } : {};
+      };
+    });
+  }
+  if (universe === 'etf' || universe === 'crypto') {
+    // The Turtles' System 2: in on a 55-day high, out on a 20-day low, equal shares of the universe.
+    add('turtle-55-20', 'Turtle System 2 (55-day in, 20-day out)', 'Faith, Way of the Turtle, 2007', membership((panel, ind, t, held) => live(panel, t).filter((s) => {
+      const c = panel.close[s][t];
+      if (held.has(s)) {
+        const exit = ind.range(s, 20, t);
+        return exit ? c > exit.lo : true;
+      }
+      const entry = ind.range(s, 55, t);
+      return entry ? c >= entry.hi : false;
+    }), { sizing: 'equal' }));
+  }
+  return out;
+}
