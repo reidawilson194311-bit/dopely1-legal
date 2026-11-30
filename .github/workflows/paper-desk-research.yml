@@ -1,0 +1,58 @@
+name: paper desk research
+
+# The research desk: backtest every written-down strategy family on years of
+# history, with costs, and put each through the Validator's fixed gates
+# (walk-forward out-of-sample results, deflated Sharpe, probability of
+# overfitting, double costs, enough trades). Nothing here trades. Only a
+# family that passes every gate is a candidate for paper trading.
+#
+# Results: research/ on the paper-desk-results branch, and a summary in
+# Telegram tagged [RESEARCH]. ETFs need the Alpaca secrets; without them the
+# run is crypto only.
+
+on:
+  schedule:
+    # Saturdays, 10:17am Pacific (18:17 UTC; an hour later in daylight time).
+    - cron: '17 18 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-desk-research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: paper-desk
+    env:
+      TZ: America/Los_Angeles
+      ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+      ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Backtest and validate every strategy family
+        run: node --disable-warning=ExperimentalWarning src/cli.js research --out "$RUNNER_TEMP/research"
+
+      - name: Report
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/research/report.txt" ]; then
+            { echo '```'; cat "$RUNNER_TEMP/research/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save to the paper-desk-results branch
+        if: always()
+        run: bash ci/save-research.sh "$RUNNER_TEMP/research"

@@ -199,7 +199,7 @@ export function resultsPage(nights, desk = 'meme') {
 }
 
 /** The front page: one line per desk, so the three can be compared at a glance. */
-export function resultsIndex(desks) {
+export function resultsIndex(desks, { research = false } = {}) {
   const rows = desks.map(({ name, nights }) => {
     const t = totals(nights);
     const word = sessionWord(name);
@@ -217,5 +217,8 @@ export function resultsIndex(desks) {
     ...rows,
     '',
     'Tap a desk for every session and its full report. A single session proves nothing either way: look for the same answer over weeks.',
+    ...(research
+      ? ['', '**[Research desk leaderboard](research/)**: which strategy families survived backtesting with costs, unseen data and the deflated Sharpe test. Only those move on to paper trading.']
+      : []),
   ].join('\n');
 }
