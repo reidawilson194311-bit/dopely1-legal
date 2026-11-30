@@ -45,22 +45,41 @@ jobs:
     env:
       # Reports and the results page show Pacific times.
       TZ: America/Los_Angeles
+      # These short-horizon desks are now a control: they run until this date,
+      # long enough to check that paper results match what the backtest
+      # predicted, then the schedule stops running them (a manual run still works).
+      CONTROL_END: '2026-12-14'
       SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
+      - name: Is the control period still running?
+        id: gate
+        working-directory: .
+        run: |
+          today=$(TZ=America/Los_Angeles date +%Y-%m-%d)
+          if [ "${{ github.event_name }}" = "schedule" ] && [[ "$today" > "$CONTROL_END" ]]; then
+            echo "Control period ended $CONTROL_END: skipped."; echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'yes'
 
       - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'yes'
         with:
           node-version: '22'
 
       - name: Check every data source answers
+        if: steps.gate.outputs.go == 'yes'
         run: |
           npm run check -- --trending --n 10 || true
           npm run check -- --desk crypto || true
 
       - name: Run one night on paper, memecoins and crypto together
+        if: steps.gate.outputs.go == 'yes'
         # Leaves time for the report steps even if the night overruns.
         timeout-minutes: 345
         env:
@@ -69,7 +88,7 @@ jobs:
         run: node --disable-warning=ExperimentalWarning src/cli.js run --desks meme,crypto --hours "$HOURS" --warmup "$WARMUP" --grace 10
 
       - name: Report
-        if: always()
+        if: always() && steps.gate.outputs.go == 'yes'
         run: |
           for desk in meme crypto; do
             {
@@ -82,14 +101,14 @@ jobs:
           done
 
       - name: Save the reports to the paper-desk-results branch
-        if: always()
+        if: always() && steps.gate.outputs.go == 'yes'
         env:
           DESKS: meme,crypto
           RUN_LABEL: run${{ github.run_number }}
         run: bash ci/save-results.sh
 
       - name: Keep the full database for 30 days
-        if: always()
+        if: always() && steps.gate.outputs.go == 'yes'
         uses: actions/upload-artifact@v4
         with:
           name: paper-desk-db-${{ github.run_number }}

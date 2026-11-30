@@ -89,6 +89,7 @@ export function intradayDaily({ barsBySymbol, scoresBySymbol, days, params, sett
   const byDay = new Map(days.map((d) => [d, 0]));
   let trades = 0;
   const entriesByDay = new Map(days.map((d) => [d, 0]));
+  const turnsByDay = new Map(days.map((d) => [d, 0]));
   for (const s of syms) {
     const list = simulateTrades(barsBySymbol.get(s), scoresBySymbol.get(s), {
       ...params,
@@ -101,7 +102,9 @@ export function intradayDaily({ barsBySymbol, scoresBySymbol, days, params, sett
       if (!byDay.has(tr.exitDay)) continue;
       byDay.set(tr.exitDay, byDay.get(tr.exitDay) + ((settings.POSITION_PCT / 100) * tr.ret) / syms.length);
       entriesByDay.set(tr.exitDay, entriesByDay.get(tr.exitDay) + 1);
+      // In and out of a POSITION_PCT position in one symbol's share of the account.
+      turnsByDay.set(tr.exitDay, turnsByDay.get(tr.exitDay) + (2 * settings.POSITION_PCT) / 100 / syms.length);
     }
   }
-  return { returns: days.map((d) => byDay.get(d)), entries: days.map((d) => entriesByDay.get(d)), trades };
+  return { returns: days.map((d) => byDay.get(d)), entries: days.map((d) => entriesByDay.get(d)), turns: days.map((d) => turnsByDay.get(d)), trades };
 }

@@ -1,0 +1,90 @@
+name: paper desk trend
+
+# The evidence-backed paper desk. Diversified trend following as the long-run
+# research describes it (Hurst, Ooi and Pedersen 2017): 23 ETFs across stock
+# indices, bonds, commodities and currencies, each long or short by the
+# average sign of its 1-, 3- and 12-month returns, sized by its own risk,
+# aimed at 10% volatility, no leverage. Rebalanced once a week on the Alpaca
+# PAPER account (the code can only reach the paper endpoint).
+#
+# Needs ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY; skips quietly without them.
+# Reports to Telegram tagged [TREND] and to trend/ on the paper-desk-results branch.
+
+on:
+  schedule:
+    # Mondays about 10:20 New York time. Two times because GitHub schedules in
+    # UTC and New York changes its clocks; the first step lets the right one through.
+    - cron: '20 14 * * 1'
+    - cron: '20 15 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Work out the orders but send none'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-desk-trend
+  cancel-in-progress: false
+
+jobs:
+  rebalance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: paper-desk
+    env:
+      TZ: America/Los_Angeles
+      ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+      ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - name: Is this the right run for today?
+        id: gate
+        working-directory: .
+        run: |
+          if [ -z "$ALPACA_API_KEY_ID" ] || [ -z "$ALPACA_API_SECRET_KEY" ]; then
+            echo "Alpaca keys not set: skipped."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          now=$(TZ=America/New_York date +%H%M)
+          echo "New York time is $now"
+          if [ "$((10#$now))" -ge 1000 ] && [ "$((10#$now))" -lt 1115 ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not the run for today's clocks: skipped."; echo "go=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'yes'
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'yes'
+        with:
+          node-version: '22'
+
+      - name: Past rebalances, for the running total
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          mkdir -p "$RUNNER_TEMP/history"
+          if git ls-remote --exit-code --heads origin paper-desk-results > /dev/null; then
+            git fetch --quiet origin paper-desk-results
+            git archive FETCH_HEAD trend/rebalances 2> /dev/null | tar -x -C "$RUNNER_TEMP/history" || true
+          fi
+
+      - name: Rebalance the paper account
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node --disable-warning=ExperimentalWarning src/cli.js trend-rebalance $DRY_RUN --out "$RUNNER_TEMP/trend" --history "$RUNNER_TEMP/history/trend/rebalances"
+
+      - name: Save to the paper-desk-results branch
+        if: always() && steps.gate.outputs.go == 'yes'
+        run: bash ci/save-trend.sh "$RUNNER_TEMP/trend"

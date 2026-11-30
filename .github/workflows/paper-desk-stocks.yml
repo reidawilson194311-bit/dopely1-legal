@@ -1,4 +1,4 @@
-name: paper desk stocks
+name: paper desk stocks (retired)
 
 # Paper trading only. The stocks desk trades US stocks on an Alpaca PAPER
 # account (pretend money; the code can only reach Alpaca's paper endpoint).
@@ -11,12 +11,10 @@ name: paper desk stocks
 # keys). Without them every run skips quietly.
 
 on:
-  schedule:
-    # GitHub schedules in UTC and New York changes its clocks, so there are two
-    # times: 15:20 UTC is 10:20 in winter, 14:20 UTC is 10:20 in summer. The
-    # first step lets only the one that lands near 10:20 New York through.
-    - cron: '20 14 * * 1-5'
-    - cron: '20 15 * * 1-5'
+  # Retired from the schedule: the research on day trading (Barber and Odean
+  # 2000; Barber, Lee, Liu and Odean 2014; Chague et al.) says short-horizon
+  # trading like this loses after costs, and the Alpaca paper account now
+  # belongs to the evidence-backed trend desk. It can still be run by hand.
   workflow_dispatch:
 
 permissions:

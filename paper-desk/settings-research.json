@@ -13,6 +13,19 @@
   "ETF_TARGET_VOL": 0.15,
   "ETF_BENCHMARK": "SPY",
 
+  "MULTI_ASSET_SYMBOLS": ["SPY", "QQQ", "IWM", "EFA", "EEM", "EWJ",
+                          "TLT", "IEF", "TIP", "LQD", "BWX",
+                          "GLD", "SLV", "USO", "DBA", "DBB", "DBC",
+                          "UUP", "FXE", "FXY", "FXB", "FXA", "FXC"],
+  "MULTI_ASSET_START": "2016-01-01",
+  "MULTI_ASSET_COST_RATE": 0.0008,
+  "SHORT_BORROW_RATE": 0.01,
+  "MULTI_ASSET_BENCHMARK": { "SPY": 0.6, "IEF": 0.4 },
+
+  "TREND_TARGET_VOL": 0.1,
+  "TREND_CAPITAL_FRACTION": 1,
+  "TREND_MIN_TRADE_FRACTION": 0.005,
+
   "INTRADAY_SYMBOLS": ["BTC-USD", "ETH-USD", "SOL-USD"],
   "INTRADAY_DAYS": 240,
 
@@ -27,7 +40,8 @@
     "MIN_DSR": 0.95,
     "MAX_PBO": 0.5,
     "COST_STRESS": 2,
-    "MIN_OOS_TRADES": 30
+    "MIN_OOS_TRADES": 30,
+    "MAX_MONTHLY_TURNOVER": 0.5
   },
   "RISK": {
     "TARGET_PORTFOLIO_VOL": 0.12,
