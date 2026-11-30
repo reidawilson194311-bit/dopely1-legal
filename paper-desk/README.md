@@ -36,7 +36,8 @@ So, in order:
    contradicted*), and listed strongest first. The gates include low turnover.
 2. **Paper trading:**
    - Evidence-backed designs are paper-traded even before they pass the gates,
-     because our history is too short to confirm them. That's the **trend desk**.
+     because our history is too short to confirm them. That's the **evidence
+     desk**, which trades the blend for now.
    - Everything else needs a PASS first.
 3. **Real money** would need a PASS *and* a paper track record. Nothing here can
    trade real money.
@@ -46,44 +47,67 @@ So, in order:
 
 | Desk | Status | What it does | Runs |
 |---|---|---|---|
-| `trend` | **Evidence-backed, primary** | Diversified trend following, long and short, across 23 ETFs (stocks, bonds, commodities, currencies), 10% volatility target, on the Alpaca **paper** account | Checked Mondays about 7:20am Pacific; rebalances on the first Monday of each month |
+| evidence (`trend/`) | **Evidence-backed, primary** | The blend: diversified trend following (long and short, 10% volatility target), cross-asset momentum and SPY at equal risk, across 23 ETFs (stocks, bonds, commodities, currencies), on the Alpaca **paper** account | Checked Mondays about 7:20am Pacific; rebalances on the first Monday of each month |
 | research | **Primary** | Tests every idea on history; the leaderboard is sorted by evidence | Saturdays 10:17am Pacific |
 | `meme` | Control, ends 14 Dec | New Solana memecoins, real Jupiter quotes plus the article's fees (~7% round trip) | Overnight |
 | `crypto` | Control, ends 14 Dec | BTC, ETH, SOL and others at the live bid/ask with a 0.6% taker fee (~1.3% round trip) | Overnight |
 | `stocks` | Retired | Intraday most-active US stocks | Manual only |
 
-Every desk tags its Telegram messages (`[TREND]`, `[RESEARCH]`, `[MEME]`,
+Every desk tags its Telegram messages (`[BLEND]`, `[RESEARCH]`, `[MEME]`,
 `[CRYPTO]`), so they share one chat.
 
-## The trend desk
+## The evidence desk (paper)
 
-`src/trend/rebalance.js`, using the same `trendTargets` the research desk
-tests, so what trades is what was tested. It's checked every Monday after the
-open and rebalances on the first Monday of each month. Hurst et al. work from
-monthly data, and weekly re-sizing churned about the whole book every month in
-the backtest. On the other Mondays it sends a one-line status. Each rebalance:
+`src/trend/rebalance.js` trades the design named by `PAPER_DESIGN` in
+`settings-research.json`, using the research desk's own function for it, so
+what trades is what was tested:
 
-1. It reads daily bars up to Friday's close for 23 ETFs: US, foreign and
-   emerging stocks; Treasuries, inflation-linked, corporate and foreign bonds;
-   gold, silver, oil, agriculture and metals; the dollar, euro, yen, pound,
-   Australian and Canadian dollars.
-2. Each market's signal is the average sign of its 1-, 3- and 12-month returns:
-   long if rising, short if falling, smaller if mixed.
-3. Each position is sized by the inverse of that market's volatility, so calm
-   bond funds and wild oil funds carry similar risk. The whole book is aimed at
-   10% volatility, never above 100% gross exposure (no leverage).
+- **`blend` (current):** three sleeves that tend not to move together, at equal
+  risk (Asness, Moskowitz & Pedersen 2013). It was the strongest result in the
+  research, passing 6 of 7 gates (all but the luck test), so it isn't a pass yet.
+  - **Trend:** the diversified trend book below.
+  - **Momentum:** the 3 strongest of the 23 funds over the last 12 months, a
+    third each.
+  - **SPY:** plain US stocks.
+
+  Each sleeve is weighted by the inverse of its own volatility over the last 63
+  trading days, then the three are added up fund by fund into one book. A fund
+  one sleeve shorts and another holds nets to the difference. Gross exposure
+  stays at or under 100%. `blendTargets` in `src/research/blend.js`.
+- **`trend`:** diversified trend following alone (Hurst, Ooi & Pedersen 2017).
+  `trendTargets` in `src/research/strategies.js`.
+
+Switching `PAPER_DESIGN` rebalances at the next Monday check, even mid-month,
+so the account holds what it says. It's checked every Monday after the open and
+rebalances on the first Monday of each month. Hurst et al. work from monthly
+data, and weekly re-sizing churned about the whole book every month in the
+backtest. On the other Mondays it sends a one-line status. Each rebalance:
+
+1. It reads about two years of daily bars, up to Friday's close, for 23 ETFs:
+   US, foreign and emerging stocks; Treasuries, inflation-linked, corporate
+   and foreign bonds; gold, silver, oil, agriculture and metals; the dollar,
+   euro, yen, pound, Australian and Canadian dollars.
+2. **The trend book:** each market's signal is the average sign of its 1-, 3-
+   and 12-month returns: long if rising, short if falling, smaller if mixed.
+   Each position is sized by the inverse of that market's volatility, so calm
+   bond funds and wild oil funds carry similar risk. The book is aimed at 10%
+   volatility, never above 100% gross exposure (no leverage).
+3. **The blend** adds the momentum and SPY sleeves at equal risk, as above.
 4. It moves the Alpaca **paper** account there with market orders in whole
-   shares. A position that flips is closed, then reopened. Changes under 0.5% of
-   the book are skipped, to avoid churning (the buy/hold-spread idea from
-   Novy-Marx & Velikov). Funds Alpaca can't short (`NO_SHORT` in
-   `settings-research.json`: the currency and foreign-bond trusts) are long or
-   flat only, in the research and on the paper account alike.
+   shares.
+   - A position that flips is closed, then reopened.
+   - Changes under 0.5% of the book are skipped, to avoid churning (the
+     buy/hold-spread idea from Novy-Marx & Velikov).
+   - Funds Alpaca can't short (`NO_SHORT` in `settings-research.json`: the
+     currency and foreign-bond trusts) are long or flat only, in the research
+     and on the paper account alike.
 5. It saves the rebalance to `trend/` on the results branch, with performance
-   since the start against SPY and a 60/40 mix, and sends a `[TREND]` message.
+   since the start against SPY and a 60/40 mix. It sends a `[BLEND]` message
+   (`[TREND]` for the trend design) with the sleeve weights and momentum picks.
 
-The research says this design earns its keep over years and in crises, and is
-often flat or down in between. A few weeks of paper results mostly test that
-the orders, fills and timing work.
+The research says designs like this earn their keep over years and in crises,
+and are often flat or down in between. A few weeks of paper results mostly
+test that the orders, fills and timing work.
 
 ```
   GeckoTerminal new pools ──> watchlist (6 h) ──> SCANNER ──> ANALYST ──> EXECUTOR ──> RISK
@@ -253,9 +277,11 @@ npm run research -- --quick   # 3 coins and a month of 5-minute bars, to try it 
     as in the paper), as published and in a small grid (long-only versus
     long/short, weekly versus monthly). Funds in `NO_SHORT` are long or flat
     only, as on the paper account
-  - **a blend** of that trend book, cross-asset momentum and plain SPY,
-    combined with equal risk and judged as one strategy (Asness, Moskowitz &
-    Pedersen 2013)
+  - **a blend** of that trend book, cross-asset momentum (top 3 over 12
+    months) and plain SPY at equal risk (Asness, Moskowitz & Pedersen 2013).
+    It is netted into one book, rebalanced monthly and charged costs on the
+    combined book's turnover, exactly as the paper desk trades it
+    (`src/research/blend.js`)
 
   Shorts pay a 1% a year borrow cost.
 - **Every strategy is tagged by its outside evidence** (*strong, mixed, weak,
@@ -317,10 +343,10 @@ enough to a pass mark for this to change it.
 
 Runs are free because the repository is public. Times are Pacific. GitHub
 schedules in UTC, so the overnight run moves an hour later in daylight time
-(mid-March to early November). The trend desk follows New York's clock all
+(mid-March to early November). The evidence desk follows New York's clock all
 year.
 
-- **Trend desk, Mondays** (`.github/workflows/paper-desk-trend.yml`): about
+- **Evidence desk, Mondays** (`.github/workflows/paper-desk-trend.yml`): about
   10:20am New York, 7:20am Pacific, all year, including across clock changes.
   Rebalances the Alpaca paper account on the first Monday of each month and
   sends a status on the others. *Run workflow* with **dry run** ticked works out
@@ -335,8 +361,8 @@ year.
   works.
 - **Stocks, retired** (`.github/workflows/paper-desk-stocks.yml`): manual only.
 
-- **Results:** the `paper-desk-results` branch. Its README links the trend desk
-  and the research leaderboard first, then totals the control desks.
+- **Results:** the `paper-desk-results` branch. Its README links the evidence
+  desk and the research leaderboard first, then totals the control desks.
 - **Run one now:** Actions → paper desk trend (or research) → Run workflow.
 - **Check the connections:** Actions → paper desk connection test → Run
   workflow. In about a minute it sends one Telegram message and checks every
@@ -344,8 +370,8 @@ year.
   Coinbase, and the Alpaca paper account once its keys are added.
 - **Secrets** (Settings → Secrets and variables → Actions): `TELEGRAM_BOT_TOKEN`
   and `TELEGRAM_CHAT_ID` for phone alerts, `SOLANA_RPC_URL` for exact holder
-  checks, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` for the trend desk
-  and the ETF research.
+  checks, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` for the evidence
+  desk and the ETF research.
 - **Stop a desk:** Actions → its workflow → ⋯ → Disable workflow.
 
 ### On your own computer

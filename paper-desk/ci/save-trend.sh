@@ -38,7 +38,7 @@ cp "$file" "$tree/trend/rebalances/$name.json"
 git -C "$tree" add -A
 git -C "$tree" -c user.name="github-actions[bot]" \
   -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-  commit --quiet -m "Trend desk rebalance $name"
+  commit --quiet -m "Evidence desk rebalance $name"
 git -C "$tree" push --quiet "$remote" "$branch"
 git worktree remove --force "$tree"
 echo "saved trend/rebalances/$name to $branch"

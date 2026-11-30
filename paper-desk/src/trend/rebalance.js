@@ -1,13 +1,21 @@
 import { alpacaHistory, makePanel } from '../research/history.js';
 import { indicators, trendTargets } from '../research/strategies.js';
+import { sleeveReturns, blendTargets, BLEND_START } from '../research/blend.js';
 import { limiter, SourceError } from '../sources.js';
 
 /**
- * The evidence-backed paper desk: diversified trend following, long and
- * short, across stock indices, bonds, commodities and currencies, sized by
- * risk toward a 10% volatility target (Hurst, Ooi and Pedersen 2017). It uses
- * exactly the research desk's trendTargets, so what is traded is what was
- * tested.
+ * The evidence-backed paper desk, trading one of two designs (PAPER_DESIGN in
+ * settings-research.json):
+ *
+ *   blend  diversified trend + cross-asset momentum + SPY at equal risk,
+ *          netted into one book (Asness, Moskowitz and Pedersen 2013); the
+ *          research desk's blendTargets
+ *   trend  diversified trend following alone, long and short, sized by risk
+ *          toward a 10% volatility target (Hurst, Ooi and Pedersen 2017); the
+ *          research desk's trendTargets
+ *
+ * Either way it is the research desk's own function, so what is traded is
+ * what was tested, across stock indices, bonds, commodities and currencies.
  *
  * It is checked every Monday and rebalances on the first one of each month
  * (Hurst et al. work from monthly data; weekly re-sizing churned about the
@@ -19,9 +27,18 @@ import { limiter, SourceError } from '../sources.js';
  */
 const PAPER_URL = 'https://paper-api.alpaca.markets';
 const DAY = 86_400_000;
+export const DESIGNS = {
+  blend: { tag: 'BLEND', title: 'Blend: diversified trend + cross-asset momentum + SPY, equal risk' },
+  trend: { tag: 'TREND', title: 'Diversified trend following, long/short, 10% volatility target' },
+};
+const designOf = (R) => {
+  const d = R.PAPER_DESIGN || 'trend';
+  if (!DESIGNS[d]) throw new Error(`PAPER_DESIGN must be one of ${Object.keys(DESIGNS).join(', ')}, not "${d}"`);
+  return d;
+};
 
 export function paperAccount({ keyId, secret, gapMs = 320 }) {
-  if (!keyId || !secret) throw new Error('the trend desk needs ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY (paper keys)');
+  if (!keyId || !secret) throw new Error('the evidence desk needs ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY (paper keys)');
   const limit = limiter(gapMs);
   const call = (path, init = {}) =>
     limit(async () => {
@@ -81,25 +98,42 @@ export function planOrders({ targetQty, currentQty, prices, minTradeUsd }) {
 }
 
 export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun = false, force = false, lastRebalance = null, now = Date.now() }) {
+  const design = designOf(R);
   const acct = paperAccount({ keyId: e.alpacaKeyId, secret: e.alpacaSecret });
   const clock = await acct.clock();
   if (!clock.is_open && !dryRun) {
-    return { skipReason: 'market closed', at: new Date(now).toISOString() };
+    return { design, skipReason: 'market closed', at: new Date(now).toISOString() };
   }
-  // Once a month: a weekly check between rebalances just reports where things stand.
-  if (!force && !dryRun && lastRebalance && nyMonth(Date.parse(lastRebalance.at)) === nyMonth(now)) {
+  // Once a month: a weekly check between rebalances just reports where things
+  // stand. Switching designs rebalances at once, so the account holds what it says.
+  const sameDesign = (lastRebalance?.design || 'trend') === design;
+  if (!force && !dryRun && lastRebalance && sameDesign && nyMonth(Date.parse(lastRebalance.at)) === nyMonth(now)) {
     const account = await acct.account();
-    return { skipReason: 'holding until the first Monday of next month', at: new Date(now).toISOString(), equity: Number(account.equity) };
+    return { design, skipReason: 'holding until the first Monday of next month', at: new Date(now).toISOString(), equity: Number(account.equity) };
   }
 
   // Daily bars up to the last FINISHED trading day: today's bar is still forming.
+  // About two years: the blend needs a year for its signals plus a risk window.
   const hist = alpacaHistory({ keyId: e.alpacaKeyId, secret: e.alpacaSecret });
-  const bars = await hist.daily(R.MULTI_ASSET_SYMBOLS, now - 500 * DAY);
+  const bars = await hist.daily(R.MULTI_ASSET_SYMBOLS, now - 800 * DAY);
   const today = nyDate(now);
   for (const [s, list] of bars) bars.set(s, list.filter((b) => b.d < today));
   const panel = makePanel(bars);
   const t = panel.dates.length - 1;
-  const weights = trendTargets(panel, indicators(panel), t, { longShort: true, targetVol: R.TREND_TARGET_VOL, periodsPerYear: 252, noShort: R.NO_SHORT || [] });
+  const ind = indicators(panel);
+  const noShort = R.NO_SHORT || [];
+  let weights;
+  let sleeves = null;
+  if (design === 'blend') {
+    const returns = sleeveReturns(panel, { costRate: R.MULTI_ASSET_COST_RATE ?? 0.0008, borrowRate: R.SHORT_BORROW_RATE ?? 0, noShort, targetVol: R.TREND_TARGET_VOL });
+    const b = blendTargets(panel, ind, t, { returns, noShort, targetVol: R.TREND_TARGET_VOL });
+    if (!b) throw new Error(`the blend needs more than ${BLEND_START} trading days of history; Alpaca gave ${panel.dates.length}`);
+    weights = b.weights;
+    const [trend, momentum, spy] = b.sleeveWeights;
+    sleeves = { trend, momentum, spy, momentumPicks: Object.keys(b.sleeves[1]), trendGross: Object.values(b.sleeves[0]).reduce((a, x) => a + Math.abs(x), 0) };
+  } else {
+    weights = trendTargets(panel, ind, t, { longShort: true, targetVol: R.TREND_TARGET_VOL, periodsPerYear: 252, noShort });
+  }
 
   const account = await acct.account();
   const equity = Number(account.equity);
@@ -156,9 +190,11 @@ export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun
   const ief = (panel.symbols.includes('IEF') ? panel.dates.map((d, i) => ({ d, c: panel.close.IEF[i] })) : []).filter((x) => x.c);
 
   return {
+    design,
     at: new Date(now).toISOString(),
     asOf: panel.dates[t],
     dryRun,
+    sleeves,
     equity,
     capital,
     weights,
@@ -205,14 +241,20 @@ export function trendPerformance(rebalances) {
   return { start, end, startEq, endEq, ret: endEq / startEq - 1, worst, spy, sixtyForty: spy != null && ief != null ? 0.6 * spy + 0.4 * ief : null, weeks: rebalances.filter((r) => !r.dryRun && !r.skipReason).length };
 }
 
+const tagOf = (r) => `[${DESIGNS[r.design || 'trend'].tag}]`;
+const pct0 = (x) => `${Math.round(x * 100)}%`;
+/** "trend 41%, momentum 26% (GLD, SLV, QQQ), SPY 33%" for a blend rebalance. */
+const sleeveLine = (s) => `trend ${pct0(s.trend)}, momentum ${pct0(s.momentum)}${s.momentumPicks?.length ? ` (${s.momentumPicks.join(', ')})` : ''}, SPY ${pct0(s.spy)}`;
+
 export function trendMessage(r, perf) {
-  if (r.skipReason) return `[TREND] no rebalance: ${r.skipReason}.${r.equity ? ` Paper equity $${Math.round(r.equity).toLocaleString('en-US')}.` : ''}`;
+  if (r.skipReason) return `${tagOf(r)} no rebalance: ${r.skipReason}.${r.equity ? ` Paper equity $${Math.round(r.equity).toLocaleString('en-US')}.` : ''}`;
   const sorted = Object.entries(r.weights).filter(([, w]) => w !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const longs = sorted.filter(([, w]) => w > 0).length;
   const shorts = sorted.filter(([, w]) => w < 0).length;
   const top = sorted.slice(0, 5).map(([s, w]) => `${w > 0 ? 'long' : 'short'} ${s} ${Math.round(Math.abs(w) * 100)}%`).join(', ');
   const lines = [
-    `[TREND] monthly rebalance${r.dryRun ? ' (dry run, nothing sent)' : ''}, PAPER: ${longs} long, ${shorts} short, gross ${Math.round(r.gross * 100)}% of the book.`,
+    `${tagOf(r)} monthly rebalance${r.dryRun ? ' (dry run, nothing sent)' : ''}, PAPER: ${longs} long, ${shorts} short, gross ${Math.round(r.gross * 100)}% of the book.`,
+    ...(r.sleeves ? [`Equal-risk sleeves: ${sleeveLine(r.sleeves)}.`] : []),
     `Biggest: ${top || 'none'}.`,
     `${r.orders.length} orders${r.orders.some((o) => o.status?.startsWith('failed')) ? ` (${r.orders.filter((o) => o.status?.startsWith('failed')).length} failed)` : ''}, ${r.skipped.length} small changes skipped. Equity $${Math.round(r.equity).toLocaleString('en-US')}.`,
   ];
@@ -220,27 +262,36 @@ export function trendMessage(r, perf) {
   return lines.join('\n');
 }
 
+const ABOUT = {
+  blend:
+    'The blend: three return sources that tend not to move together, at equal risk (Asness, Moskowitz & Pedersen 2013). **Trend**: diversified trend following, every fund long or short by the average sign of its 1-, 3- and 12-month returns, sized by its own risk, aimed at 10% volatility (Hurst, Ooi & Pedersen 2017). **Momentum**: the 3 strongest funds over the last 12 months. **SPY**: plain US stocks. Each sleeve is sized by the inverse of its own volatility over the last 63 trading days, and the three are netted into one book with no leverage. It was the strongest design in the research (6 of 7 gates), though not yet a pass.',
+  trend:
+    'Diversified trend following as the long-run research describes it (Hurst, Ooi & Pedersen 2017): every market is long or short by the average sign of its 1-, 3- and 12-month returns, sized by its own risk, with the book aimed at 10% volatility and no leverage.',
+};
+
 export function trendPage(rebalances) {
   const perf = trendPerformance(rebalances);
+  const design = rebalances.filter((r) => !r.skipReason).at(-1)?.design || 'trend';
   const rows = rebalances
     .filter((r) => !r.skipReason)
     .map((r) => {
-      const sorted = Object.entries(r.weights).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-      return `| ${r.at.slice(0, 10)}${r.dryRun ? ' (dry run)' : ''} | $${Math.round(r.equity).toLocaleString('en-US')} | ${sorted.filter(([, w]) => w > 0).length} / ${sorted.filter(([, w]) => w < 0).length} | ${Math.round(r.gross * 100)}% | ${sorted.slice(0, 4).map(([s, w]) => `${w > 0 ? '+' : '−'}${s} ${Math.round(Math.abs(w) * 100)}%`).join(', ')} | ${r.orders.length} |`;
+      const sorted = Object.entries(r.weights).filter(([, w]) => w !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+      const how = r.sleeves ? `blend: ${sleeveLine(r.sleeves)}` : r.design || 'trend';
+      return `| ${r.at.slice(0, 10)}${r.dryRun ? ' (dry run)' : ''} | ${how} | $${Math.round(r.equity).toLocaleString('en-US')} | ${sorted.filter(([, w]) => w > 0).length} / ${sorted.filter(([, w]) => w < 0).length} | ${Math.round(r.gross * 100)}% | ${sorted.slice(0, 4).map(([s, w]) => `${w > 0 ? '+' : '−'}${s} ${Math.round(Math.abs(w) * 100)}%`).join(', ')} | ${r.orders.length} |`;
     });
   return [
-    '# Trend desk (evidence-backed, paper)',
+    `# Evidence desk (paper): ${design}`,
     '',
-    'Diversified trend following as the long-run research describes it (Hurst, Ooi & Pedersen 2017): every market is long or short by the average sign of its 1-, 3- and 12-month returns, sized by its own risk, with the book aimed at 10% volatility and no leverage. 23 ETFs across stock indices, bonds, commodities and currencies. Rebalanced on the first Monday of each month on an Alpaca **paper** account, with pretend money; funds Alpaca cannot short are long or flat only.',
+    `${ABOUT[design]} 23 ETFs across stock indices, bonds, commodities and currencies. Rebalanced on the first Monday of each month on an Alpaca **paper** account, with pretend money; funds Alpaca cannot short are long or flat only.`,
     '',
     perf
       ? `**Since ${perf.start} (${perf.weeks} rebalance${perf.weeks === 1 ? '' : 's'}): ${pct(perf.ret)}, worst dip ${pct(perf.worst)}. Same days: SPY ${pct(perf.spy)}, 60/40 ${pct(perf.sixtyForty)}.**`
       : '**No results yet: the first rebalance is still to come.**',
     '',
-    'Weeks prove little. The research says this design earns its keep over years and in crises, and is often flat or down in between. The research desk keeps re-testing it on history every Saturday.',
+    'Weeks prove little. The research says designs like this earn their keep over years and in crises, and are often flat or down in between. The research desk keeps re-testing it on history every Saturday.',
     '',
-    '| Rebalance | Equity | Long / short | Gross | Biggest positions | Orders |',
-    '|---|---|---|---|---|---|',
+    '| Rebalance | Design | Equity | Long / short | Gross | Biggest positions | Orders |',
+    '|---|---|---|---|---|---|---|',
     ...rows,
   ].join('\n');
 }

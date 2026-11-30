@@ -80,8 +80,8 @@ async function main() {
   npm run report [-- --night N] the report for the last (or Nth) night
   npm run tune   [-- --night N] which setting would have changed last night
   npm run telegram              find your chat id and send a test message
-  node src/cli.js trend-rebalance [--dry-run] [--force] [--history DIR] [--out DIR]   the trend desk's monthly paper rebalance
-  node src/cli.js trend-page DIR   the trend desk's page from a folder of rebalance files
+  node src/cli.js trend-rebalance [--dry-run] [--force] [--history DIR] [--out DIR]   the evidence desk's monthly paper rebalance (PAPER_DESIGN)
+  node src/cli.js trend-page DIR   the evidence desk's page from a folder of rebalance files
   npm run research              backtest every written-down strategy and put it through the Validator
                   [--quick]     a few coins and a month of 5-minute bars, to try it out
                   [--out DIR]   write report.txt and result.json there`);
@@ -381,10 +381,11 @@ function readTrend(dir) {
 }
 
 /**
- * The evidence-backed trend desk: one weekly rebalance of the Alpaca paper
- * account toward diversified trend-following targets. --dry-run works out the
- * orders without sending them. --history DIR adds past rebalances, so the
- * Telegram message can say how the desk has done since it started.
+ * The evidence-backed paper desk: one check of the Alpaca paper account, and
+ * on the first Monday of a month a rebalance toward the design PAPER_DESIGN
+ * names (blend or trend). --dry-run works out the orders without sending
+ * them. --history DIR adds past rebalances, so the Telegram message can say
+ * how the desk has done since it started.
  */
 async function trendRebalance() {
   const R = JSON.parse(readFileSync(join(ROOT, 'settings-research.json'), 'utf8'));
@@ -418,7 +419,8 @@ function resultsIndexCmd() {
       : [];
     return { name, nights };
   });
-  console.log(resultsIndex(desks, { research: existsSync(join(root, 'research')), trend: existsSync(join(root, 'trend')) }));
+  const R = JSON.parse(readFileSync(join(ROOT, 'settings-research.json'), 'utf8'));
+  console.log(resultsIndex(desks, { research: existsSync(join(root, 'research')), trend: existsSync(join(root, 'trend')) && (R.PAPER_DESIGN || 'trend') }));
 }
 
 function lastNight(db) {

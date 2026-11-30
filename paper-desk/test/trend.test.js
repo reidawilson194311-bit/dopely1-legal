@@ -17,10 +17,9 @@ test('orders: flips close first, small top-ups wait, closes always go, sells bef
 });
 
 /** Stand in for Alpaca's paper trading and data APIs; records every call. */
-function fakeAlpaca({ isOpen = true, positions = [], shortable = true } = {}) {
+function fakeAlpaca({ isOpen = true, positions = [], shortable = true, n = 330 } = {}) {
   const calls = [];
   const real = globalThis.fetch;
-  const n = 330;
   const day = (i) => new Date(Date.UTC(2025, 0, 2) + i * 86_400_000).toISOString().slice(0, 10);
   // SPY climbs, TLT falls, GLD climbs with bigger swings. Bars end well before "now".
   const series = {
@@ -109,6 +108,47 @@ test('rebalance: dry run sends nothing; closed market skips; unshortable goes fl
   }
 });
 
+test('blend design: three sleeves netted into one paper book, tagged [BLEND]', async () => {
+  const RB = { ...R, PAPER_DESIGN: 'blend', MULTI_ASSET_COST_RATE: 0.0008, SHORT_BORROW_RATE: 0.01 };
+  let f = fakeAlpaca();
+  try {
+    const r = await rebalanceTrend({ settings: RB, e, now: NOW, log: () => {} });
+    assert.equal(r.design, 'blend');
+    const s = r.sleeves;
+    assert.ok(Math.abs(s.trend + s.momentum + s.spy - 1) < 1e-9);
+    assert.equal(s.momentumPicks.length, 3);
+    assert.ok(!s.momentumPicks.includes('TLT'), 'the falling fund is not a momentum pick');
+    assert.ok(r.weights.SPY > 0 && r.weights.TLT < 0);
+    assert.ok(r.gross <= 1 + 1e-9);
+    assert.ok(f.calls.some((c) => c.method === 'POST'));
+    const msg = trendMessage(r, null);
+    assert.match(msg, /^\[BLEND\] monthly rebalance, PAPER: \d long, \d short/);
+    assert.match(msg, /\nEqual-risk sleeves: trend \d+%, momentum \d+% \([A-Z, ]+\), SPY \d+%\./);
+    assert.match(trendPage([r]), /^# Evidence desk \(paper\): blend/);
+    assert.match(trendPage([r]), /\| blend: trend \d+%/);
+  } finally {
+    f.restore();
+  }
+  // A month already rebalanced as trend: switching to the blend trades now, not next month.
+  f = fakeAlpaca();
+  try {
+    const r = await rebalanceTrend({ settings: RB, e, now: NOW, lastRebalance: { at: '2026-11-02T15:20:00Z', design: 'trend' }, log: () => {} });
+    assert.ok(!r.skipReason);
+    const again = await rebalanceTrend({ settings: RB, e, now: NOW, lastRebalance: { at: '2026-11-02T15:20:00Z', design: 'blend' }, log: () => {} });
+    assert.equal(trendMessage(again), '[BLEND] no rebalance: holding until the first Monday of next month. Paper equity $100,000.');
+  } finally {
+    f.restore();
+  }
+  // Too little history fails loudly rather than trading half a design.
+  f = fakeAlpaca({ n: 300 });
+  try {
+    await assert.rejects(rebalanceTrend({ settings: RB, e, now: NOW, log: () => {} }), /the blend needs more than 315 trading days/);
+    await assert.rejects(rebalanceTrend({ settings: { ...RB, PAPER_DESIGN: 'yolo' }, e, now: NOW, log: () => {} }), /PAPER_DESIGN must be one of blend, trend/);
+  } finally {
+    f.restore();
+  }
+});
+
 test('performance is measured from the first real rebalance, against SPY and 60/40', () => {
   const spy = [{ d: '2026-11-27', c: 600 }, { d: '2026-12-04', c: 606 }];
   const ief = [{ d: '2026-11-27', c: 95 }, { d: '2026-12-04', c: 94.05 }];
@@ -122,5 +162,5 @@ test('performance is measured from the first real rebalance, against SPY and 60/
   assert.equal(p.weeks, 2);
   const page = trendPage([first, second]);
   assert.match(page, /\*\*Since 2026-11-27 \(2 rebalances\): \+1\.0%, worst dip -1\.0%\. Same days: SPY \+1\.0%, 60\/40 \+0\.2%\.\*\*/);
-  assert.match(page, /\| 2026-11-30 \| \$100,000 \| 1 \/ 1 \| 30% \| \+SPY 20%, −TLT 10% \| 0 \|/);
+  assert.match(page, /\| 2026-11-30 \| trend \| \$100,000 \| 1 \/ 1 \| 30% \| \+SPY 20%, −TLT 10% \| 0 \|/);
 });
