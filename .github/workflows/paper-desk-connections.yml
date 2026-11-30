@@ -1,0 +1,49 @@
+name: paper desk connection test
+
+# One button that proves the desk can reach everything, using the same
+# secrets the nightly run uses. It sends one Telegram message if Telegram is
+# set up, then runs the data-source check on five trending coins, including
+# the exact holder check when SOLANA_RPC_URL is set. It never trades.
+# Actions -> paper desk connection test -> Run workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: paper-desk
+    env:
+      SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Checked here so a half-set Telegram fails plainly, and the helper never
+      # prints who has messaged the bot into this public log.
+      - name: Telegram
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] && [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Telegram not set up: skipped"
+            exit 0
+          fi
+          [ -n "$TELEGRAM_BOT_TOKEN" ] || { echo "TELEGRAM_BOT_TOKEN is not set (check the name, in capitals)"; exit 1; }
+          [ -n "$TELEGRAM_CHAT_ID" ] || { echo "TELEGRAM_CHAT_ID is not set (check the name, in capitals)"; exit 1; }
+          npm run --silent telegram
+
+      - name: Data sources
+        if: always()
+        run: |
+          if [ -n "$SOLANA_RPC_URL" ]; then echo "SOLANA_RPC_URL is set: testing exact holder checks"; else echo "SOLANA_RPC_URL not set: holder checks use GeckoTerminal"; fi
+          npm run --silent check -- --trending --n 5 --strict

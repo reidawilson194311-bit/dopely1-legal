@@ -88,9 +88,12 @@ async function check() {
 
   if (hs === 'rpc') {
     try {
-      await sources.rpc.largestAccounts(pools[0].mint);
+      const largest = await sources.rpc.largestAccounts(pools[0].mint);
+      console.log(`rpc: getTokenLargestAccounts answers (${largest.length} accounts). Holder checks are exact.\n`);
     } catch (err) {
       console.log(`! your RPC refuses getTokenLargestAccounts (${err.message}).\n  Every coin will die at the holder check. Use another SOLANA_RPC_URL, or set HOLDERS_SOURCE to geckoterminal.\n`);
+      // --strict turns this into a failure, for the connection test.
+      if (flag('strict')) process.exitCode = 1;
     }
   }
 
