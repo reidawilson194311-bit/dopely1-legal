@@ -241,6 +241,7 @@ async function telegramSetup() {
     console.log(`1. In Telegram, message @BotFather, send /newbot and follow it. It gives you a token.
 2. Put it in .env as TELEGRAM_BOT_TOKEN=...
 3. Send /start to your new bot, then run npm run telegram again.`);
+    process.exitCode = 1;
     return;
   }
   const tg = telegram({ token: e.telegramToken, chatId: e.telegramChatId });
@@ -249,10 +250,11 @@ async function telegramSetup() {
     const chats = new Map(ups.filter((u) => u.message).map((u) => [u.message.chat.id, u.message.chat.username || u.message.chat.first_name]));
     if (!chats.size) return console.log('No messages yet. Send /start to your bot, then run this again.');
     for (const [id, who] of chats) console.log(`chat ${id} (${who}). Put TELEGRAM_CHAT_ID=${id} in .env`);
+    process.exitCode = 1;
     return;
   }
-  await tg.send('desk online, PAPER');
-  console.log('sent "desk online, PAPER". Check Telegram.');
+  await tg.send('Paper desk connected. Alerts and the morning report will arrive here. PAPER ONLY, no real money.');
+  console.log('sent a test message. Check Telegram.');
 }
 
 main().catch((err) => {
