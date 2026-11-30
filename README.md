@@ -2,6 +2,8 @@
 
 Paper trading only: no wallet and no real money. The process puts the strongest outside evidence first.
 
+**[Evidence desk: the blend](trend/)**: diversified trend following, cross-asset momentum and SPY at equal risk, netted into one book across stocks, bonds, commodities and currencies, rebalanced monthly on the Alpaca paper account.
+
 **[Research leaderboard](research/)**: every strategy tested on history, sorted by strength of outside evidence.
 
 ## Control desks
