@@ -109,15 +109,31 @@ gets the same answer, and every answer is in the log with its reason.
 
 ## Running it every night
 
-It has to stay running through the night window. On your own computer, keep it
-awake. On a small VPS, any process manager works:
+### On GitHub, with nothing to install
+
+`.github/workflows/paper-desk.yml` runs one night every day at 23:17 UTC:
+40 minutes of watching, then entries until about 04:42 UTC, then the report.
+That is 4¾ hours of entries instead of the article's 6¾, because GitHub stops
+every job at 6 hours. Runs are free because the repository is public.
+
+- **Results:** the `paper-desk-results` branch. Its README totals every night,
+  and `nights/` has each night's full report and tuning notes.
+- **Run one now:** Actions → paper desk → Run workflow.
+- **Phone alerts and exact holder checks:** add the repository secrets
+  `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `SOLANA_RPC_URL` (Settings →
+  Secrets and variables → Actions).
+- **Stop it:** Actions → paper desk → ⋯ → Disable workflow.
+
+### On your own computer
+
+It has to stay running through the night window, so keep the computer awake.
+On a small VPS, any process manager works:
 
 ```bash
 pm2 start "npm run desk" --name paper-desk --cwd /path/to/paper-desk
 ```
 
-A restart picks the current night back up from the database. GitHub Actions is
-a poor fit: hosted jobs stop at 6 hours, and the window is 6¾.
+A restart picks the current night back up from the database.
 
 ## Reading the results
 

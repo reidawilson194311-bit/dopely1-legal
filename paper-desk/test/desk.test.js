@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
 import { Desk } from '../src/desk.js';
 import { tune } from '../src/tune.js';
+import { nightSummary, resultsPage } from '../src/report.js';
 import { settings, fakeJupiter, pair } from './helpers.js';
 
 const MIN = 60_000;
@@ -269,4 +270,32 @@ test('tune answers from the log and applies nothing', async () => {
   assert.match(out, /ANALYST_PASS 76/);
   assert.match(out, /5\. nothing applied/);
   assert.equal(r.s.STOP_PCT, -7);
+});
+
+test('a finished night becomes one results row, and only finished nights are totalled', async () => {
+  const r = rig();
+  await buy(r, 'W');
+  for (const p of [0.002, 0.0017]) {
+    r.advance(5000);
+    r.price('W', p);
+    await r.desk.riskTick();
+  }
+  r.advance(6.5 * 60 * MIN);
+  await r.desk.chiefTick();
+  const night = nightSummary(r.db, 1);
+  assert.equal(night.finished, true);
+  assert.equal(night.trades, 1);
+  assert.equal(night.green, 1);
+  assert.equal(night.final, r.db.prepare('SELECT final_stack FROM nights WHERE id = 1').get().final_stack);
+  assert.ok(night.final > 68);
+
+  const page = resultsPage([
+    { file: 'a', ...night },
+    { file: 'b', ...night, final: 34 },
+    { file: 'c', ...night, finished: false, sourceOutages: 2 },
+  ]);
+  const out = (night.final + 34).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  assert.ok(page.includes(`**2 nights: $136.00 in, $${out} out`), page);
+  assert.ok(page.includes('1 of 2 finished above their start'));
+  assert.match(page, /\| c \|.*did not finish, source down 2x \|/);
 });
