@@ -111,10 +111,13 @@ gets the same answer, and every answer is in the log with its reason.
 
 ### On GitHub, with nothing to install
 
-`.github/workflows/paper-desk.yml` runs one night every day at 23:17 UTC:
-40 minutes of watching, then entries until about 04:42 UTC, then the report.
-That is 4¾ hours of entries instead of the article's 6¾, because GitHub stops
-every job at 6 hours. Runs are free because the repository is public.
+`.github/workflows/paper-desk.yml` runs one night every day on Pacific time:
+it starts at 11:03pm, watches for 40 minutes, takes entries from 11:45pm to
+4:30am, and reports around 4:40am. That is 4¾ hours of entries instead of the
+article's 6¾, because GitHub stops every job at 6 hours. GitHub schedules in
+UTC, so during daylight time (mid-March to early November) everything runs an
+hour later. Runs are free because the repository is public. To use another
+time zone, change the cron line and `TZ` in the workflow.
 
 - **Results:** the `paper-desk-results` branch. Its README totals every night,
   and `nights/` has each night's full report and tuning notes.

@@ -111,10 +111,16 @@ export function nightSummary(db, nightId) {
      FROM trades WHERE night_id = ?`,
   );
   const final = n.final_stack ?? Math.round((n.start_stack + t.pnl) * 100) / 100;
+  // In the machine's own time zone (the workflow sets Pacific), labelled, so
+  // nights recorded in different zones still read correctly side by side.
+  const start = new Date(n.window_start);
+  const pad = (v) => String(v).padStart(2, '0');
+  const tz = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(start).find((p) => p.type === 'timeZoneName')?.value;
   return {
-    date: new Date(n.window_start).toISOString().slice(0, 10),
-    from: new Date(n.window_start).toISOString().slice(11, 16),
-    to: new Date(n.window_end).toISOString().slice(11, 16),
+    date: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
+    from: hhmm(n.window_start),
+    to: hhmm(n.window_end),
+    tz: tz || 'local',
     finished: Boolean(n.ended_at),
     holders: n.holders_source,
     start: n.start_stack,
@@ -138,19 +144,19 @@ export function resultsPage(nights) {
   const up = done.filter((x) => x.final > x.start).length;
   const rows = nights.map((x) => {
     const notes = [!x.finished && 'did not finish', x.sourceOutages && `source down ${x.sourceOutages}x`].filter(Boolean).join(', ');
-    return `| ${x.file} | ${x.from}-${x.to} | ${money(x.start)} | ${money(x.final)} | ${(x.final / x.start).toFixed(2)}x | ${x.trades} | ${x.green} / ${x.red} | ${money(x.fees)} | ${x.pools.toLocaleString('en-US')} | ${notes} |`;
+    return `| ${x.file} | ${x.from}-${x.to} ${x.tz || 'UTC'} | ${money(x.start)} | ${money(x.final)} | ${(x.final / x.start).toFixed(2)}x | ${x.trades} | ${x.green} / ${x.red} | ${money(x.fees)} | ${x.pools.toLocaleString('en-US')} | ${notes} |`;
   });
   return [
     '# Paper desk results',
     '',
     'Paper trading only: no wallet and no real money. Every night starts fresh at the same stack.',
-    'Times are UTC. Each night has its full report and tuning notes in `nights/`.',
+    'Each night has its full report and tuning notes in `nights/`.',
     '',
     done.length
       ? `**${done.length} night${done.length === 1 ? '' : 's'}: ${money(totalIn)} in, ${money(totalOut)} out, ${(totalOut / totalIn).toFixed(2)}x. ${up} of ${done.length} finished above their start. Fees paid ${money(fees)}.**`
       : '**No finished nights yet.**',
     '',
-    '| Night | Entries (UTC) | Start | Final | x | Trades | Green / Red | Fees | Pools | Notes |',
+    '| Night | Entries | Start | Final | x | Trades | Green / Red | Fees | Pools | Notes |',
     '|---|---|---|---|---|---|---|---|---|---|',
     ...rows,
   ].join('\n');
