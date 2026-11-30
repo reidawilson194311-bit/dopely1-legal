@@ -54,6 +54,7 @@ function instrument(sources, onOk, onFail) {
 }
 
 const SOURCE_NAMES = { gecko: 'geckoterminal', dex: 'dexscreener', rpc: 'rpc', jupiter: 'jupiter' };
+const sourceName = (key) => SOURCE_NAMES[key] || key;
 
 /**
  * The desk: the Chief's loop around the four seats, on one night's paper stack.
@@ -61,7 +62,9 @@ const SOURCE_NAMES = { gecko: 'geckoterminal', dex: 'dexscreener', rpc: 'rpc', j
  * data sources, asks at the goal, and writes the report from the db.
  */
 export class Desk {
-  constructor({ db, sources, settings, holdersSource, clock = Date.now, send = null, log = console.log, reportDir = null }) {
+  constructor({ db, sources, settings, holdersSource = null, clock = Date.now, send = null, log = console.log, reportDir = null, name = 'meme' }) {
+    this.name = name;
+    this.tag = name.toUpperCase();
     this.db = db;
     this.settings = settings;
     this.holdersSource = holdersSource;
@@ -78,6 +81,7 @@ export class Desk {
     );
     this.night = null;
     this.lastNotify = 0;
+    this.endRule = 'night end';
   }
 
   // ── night lifecycle ──────────────────────────────────────────────────────
@@ -90,7 +94,8 @@ export class Desk {
       window_end: windowEnd,
       report_at: reportAt,
       start_stack: s.START_STACK_USD,
-      holders_source: this.holdersSource,
+      desk: this.name,
+      holders_source: this.holdersSource || 'n/a',
       settings_json: JSON.stringify(s),
     });
     this.loadNight(id);
@@ -166,13 +171,13 @@ export class Desk {
   // ── chief: sources, messages, events ────────────────────────────────────
 
   sourceOk(key) {
-    const name = SOURCE_NAMES[key];
+    const name = sourceName(key);
     this.fails[name] = 0;
     if (this.down.delete(name)) this.notify(`${name} answering again, entries back on`, { urgent: true });
   }
 
   sourceFail(key, err) {
-    const name = SOURCE_NAMES[key];
+    const name = sourceName(key);
     this.fails[name] = (this.fails[name] || 0) + 1;
     this.event('source', `${name} failed (${this.fails[name]} in a row): ${err.message}`);
     if (this.fails[name] >= 3 && !this.down.has(name)) {
@@ -183,7 +188,7 @@ export class Desk {
 
   event(kind, msg) {
     insert(this.db, 'events', { night_id: this.night?.id ?? null, at: this.now(), kind, msg });
-    this.log(`${hhmm(this.now())} [${kind}] ${msg}`);
+    this.log(`${hhmm(this.now())} ${this.tag} [${kind}] ${msg}`);
   }
 
   /**
@@ -382,15 +387,15 @@ export class Desk {
     const now = this.now();
     let sale;
     try {
-      sale = await paperSell({ jupiter: this.sources.jupiter, mint: t.mint, decimals: t.decimals, tokensRaw: t.tokens_raw }, s);
+      sale = await this.sellPosition(t);
     } catch {
-      return false; // jupiter failure is counted; Risk tries again next tick
+      return false; // the source failure is counted; Risk tries again next tick
     }
     if (!sale.sold) {
       const since = t.no_route_since || now;
       if (!t.no_route_since) {
         update(this.db, 'trades', { id: t.id }, { no_route_since: now, rule });
-        this.event('risk', `${t.symbol} ${rule} triggered but there is no route to sell. Retrying every tick.`);
+        this.event('risk', `${t.symbol} ${rule} triggered but it cannot be sold right now (${sale.reason}). Retrying every tick.`);
       }
       if (now - since < s.NO_ROUTE_WRITE_OFF_MIN * MIN) return false;
       sale = { proceeds: 0, grossUsd: 0, sellFee: 0, exitPrice: 0 };
@@ -403,7 +408,7 @@ export class Desk {
       gross_usd: sale.grossUsd, sell_fee_usd: sale.sellFee, proceeds_usd: sale.proceeds, pnl_usd: pnl, pnl_pct: pnlPct,
       peak_price: t.peak_price,
     });
-    update(this.db, 'watch', { night_id: this.night.id, mint: t.mint }, { status: 'watching', next_check: now + s.RECHECK_YOUNG_MIN * MIN });
+    update(this.db, 'watch', { night_id: this.night.id, mint: t.mint }, { status: 'watching', next_check: now + (s.RECHECK_YOUNG_MIN ?? 5) * MIN });
 
     const held = Math.round((now - t.opened_at) / MIN);
     const msg = `${rule} ${t.symbol} · in ${money(t.ticket_usd)} · out ${money(sale.proceeds)} · ${pnl >= 0 ? '+' : ''}${money(pnl)} (${pnlPct >= 0 ? '+' : ''}${pnlPct}%) · held ${held}m · stack ${money(this.cash())}`;
@@ -434,6 +439,11 @@ export class Desk {
     return true;
   }
 
+  /** Sell a whole position at a real quote. The memecoin desk sells through Jupiter. */
+  sellPosition(t) {
+    return paperSell({ jupiter: this.sources.jupiter, mint: t.mint, decimals: t.decimals, tokensRaw: t.tokens_raw }, this.settings);
+  }
+
   // ── 4. chief clock ────────────────────────────────────────────────────────
 
   async chiefTick() {
@@ -452,7 +462,7 @@ export class Desk {
     if (now >= n.reportAt) return this.finishNight();
     if (now - (this.lastBeat || 0) >= 5 * MIN) {
       this.lastBeat = now;
-      this.log(`${hhmm(now)} [chief] ${this.heartbeat()}`);
+      this.log(`${hhmm(now)} ${this.tag} [chief] ${this.heartbeat()}`);
     }
     return null;
   }
@@ -462,7 +472,7 @@ export class Desk {
     for (const t of this.openTrades()) {
       let closed = false;
       for (let attempt = 0; attempt < 3 && !closed; attempt++) {
-        closed = await this.close(t, 'night end', t.last_price);
+        closed = await this.close(t, this.endRule, t.last_price);
       }
       if (!closed) {
         // No route or no quote at the bell: book it at zero rather than invent a price.
@@ -477,7 +487,7 @@ export class Desk {
     const report = buildReport(this.db, id);
     update(this.db, 'nights', { id }, { report });
     if (this.reportDir) {
-      const file = join(this.reportDir, `night-${id}.txt`);
+      const file = join(this.reportDir, `${this.name}-night-${id}.txt`);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, report + '\n');
     }
@@ -565,7 +575,7 @@ export class Desk {
         ? open.map((t) => `open ${t.symbol} ${money(t.ticket_usd)} · ${((t.last_price / t.fill_price - 1) * 100).toFixed(1)}% from fill`).join('\n')
         : 'no open position',
       closes.length ? `last: ${closes.map((t) => `${t.symbol} ${t.rule} ${t.pnl_usd >= 0 ? '+' : ''}${money(t.pnl_usd)}`).join(' · ')}` : 'no closes yet',
-      `entries: ${this.entryBlock() || 'on'} · pass ${s.ANALYST_PASS} · stop ${s.STOP_PCT}% · trail ${s.TRAIL_PCT}% · holders via ${this.holdersSource}`,
+      `entries: ${this.entryBlock() || 'on'} · pass ${s.ANALYST_PASS} · stop ${s.STOP_PCT}% · trail ${s.TRAIL_PCT}%${this.holdersSource ? ` · holders via ${this.holdersSource}` : ''}`,
       `sources down: ${this.down.size ? [...this.down].join(', ') : 'none'}`,
     ];
     return lines.join('\n');

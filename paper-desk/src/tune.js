@@ -47,11 +47,15 @@ export function tune(db, nightId) {
 
   // 3 and 4. What-ifs on the stop, the trail and the pass mark.
   const actual = cents(trades.reduce((a, t) => a + t.pnl_usd, 0));
+  // Steps scale with the setting: a memecoin stop moves a point at a time, a Bitcoin stop half a point.
+  const round = (v) => Math.round(v * 100) / 100;
+  const stopStep = Math.abs(s.STOP_PCT) >= 3 ? 1 : 0.5;
+  const trailStep = s.TRAIL_PCT >= 4 ? 2 : 0.25;
   const variants = [
-    { label: `STOP_PCT ${s.STOP_PCT - 1}`, set: { STOP_PCT: s.STOP_PCT - 1 } },
-    { label: `STOP_PCT ${s.STOP_PCT + 1}`, set: { STOP_PCT: s.STOP_PCT + 1 } },
-    { label: `TRAIL_PCT ${s.TRAIL_PCT - 2}`, set: { TRAIL_PCT: s.TRAIL_PCT - 2 } },
-    { label: `TRAIL_PCT ${s.TRAIL_PCT + 2}`, set: { TRAIL_PCT: s.TRAIL_PCT + 2 } },
+    { label: `STOP_PCT ${round(s.STOP_PCT - stopStep)}`, set: { STOP_PCT: round(s.STOP_PCT - stopStep) } },
+    { label: `STOP_PCT ${round(s.STOP_PCT + stopStep)}`, set: { STOP_PCT: round(s.STOP_PCT + stopStep) } },
+    { label: `TRAIL_PCT ${round(s.TRAIL_PCT - trailStep)}`, set: { TRAIL_PCT: round(s.TRAIL_PCT - trailStep) } },
+    { label: `TRAIL_PCT ${round(s.TRAIL_PCT + trailStep)}`, set: { TRAIL_PCT: round(s.TRAIL_PCT + trailStep) } },
   ].filter((v) => (v.set.STOP_PCT ?? -1) < 0 && (v.set.TRAIL_PCT ?? 1) > 0);
 
   const results = [];
@@ -99,6 +103,10 @@ export function estimatePnl(t, ticks, settings) {
   const hit = replayExit(ticks, t.fill_price, settings);
   const price = hit ? hit.price : ticks[ticks.length - 1].price;
   const gross = tokens * price * fillRatio;
-  const proceeds = Math.max(0, gross - venueFee(gross, settings.FEE_BANDS) - settings.NETWORK_FEE_USD);
+  // Memecoins pay the venue's fee bands; the liquid desks pay a flat taker fee, or nothing for stocks.
+  const fee = settings.FEE_BANDS
+    ? venueFee(gross, settings.FEE_BANDS) + settings.NETWORK_FEE_USD
+    : (gross * (settings.TAKER_FEE_PCT || 0)) / 100;
+  const proceeds = Math.max(0, gross - fee);
   return cents(proceeds - t.ticket_usd);
 }

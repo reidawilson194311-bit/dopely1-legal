@@ -1,0 +1,110 @@
+name: paper desk stocks
+
+# Paper trading only. The stocks desk trades US stocks on an Alpaca PAPER
+# account (pretend money; the code can only reach Alpaca's paper endpoint).
+# It runs on market days: entries from 10:00 to 15:00 New York, everything
+# sold by 15:30, report right after. Half days and holidays come from
+# Alpaca's own calendar. Reports go to the same Telegram chat as the other
+# desks, tagged [STOCKS], and to the paper-desk-results branch.
+#
+# Needs repository secrets ALPACA_API_KEY_ID and ALPACA_API_SECRET_KEY (paper
+# keys). Without them every run skips quietly.
+
+on:
+  schedule:
+    # GitHub schedules in UTC and New York changes its clocks, so there are two
+    # times: 15:20 UTC is 10:20 in winter, 14:20 UTC is 10:20 in summer. The
+    # first step lets only the one that lands near 10:20 New York through.
+    - cron: '20 14 * * 1-5'
+    - cron: '20 15 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-desk-stocks
+  cancel-in-progress: false
+
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    # GitHub stops every job at 6 hours; a normal day here is about 5h15m.
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: paper-desk
+    env:
+      # Reports and the results page show Pacific times, like the other desks.
+      TZ: America/Los_Angeles
+      ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+      ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - name: Is this the right run for today?
+        id: gate
+        working-directory: .
+        run: |
+          if [ -z "$ALPACA_API_KEY_ID" ] || [ -z "$ALPACA_API_SECRET_KEY" ]; then
+            echo "Alpaca keys not set: skipped."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          now=$(TZ=America/New_York date +%H%M)
+          echo "New York time is $now"
+          # 10:00 to 11:15: the scheduled time for today's clocks, with room for GitHub starting late.
+          if [ "$((10#$now))" -ge 1000 ] && [ "$((10#$now))" -lt 1115 ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not the run for today's clocks: skipped."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'yes'
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'yes'
+        with:
+          node-version: '22'
+
+      - name: Check the data and the paper account answer
+        if: steps.gate.outputs.go == 'yes'
+        run: npm run check -- --desk stocks --n 10 || true
+
+      - name: Trade today's session on paper
+        if: steps.gate.outputs.go == 'yes'
+        timeout-minutes: 335
+        run: node --disable-warning=ExperimentalWarning src/cli.js run --desk stocks --session
+
+      - name: Report
+        if: always() && steps.gate.outputs.go == 'yes'
+        run: |
+          {
+            echo '```'
+            node --disable-warning=ExperimentalWarning src/cli.js report --desk stocks
+            echo
+            node --disable-warning=ExperimentalWarning src/cli.js tune --desk stocks
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the report to the paper-desk-results branch
+        if: always() && steps.gate.outputs.go == 'yes'
+        env:
+          DESKS: stocks
+          RUN_LABEL: run${{ github.run_number }}
+        run: bash ci/save-results.sh
+
+      - name: Keep the full database for 30 days
+        if: always() && steps.gate.outputs.go == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-desk-stocks-db-${{ github.run_number }}
+          path: paper-desk/data/
+          retention-days: 30
+          if-no-files-found: ignore

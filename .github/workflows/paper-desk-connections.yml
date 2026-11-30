@@ -1,6 +1,6 @@
 name: paper desk connection test
 
-# One button that proves the desk can reach everything, using the same
+# One button that proves every desk can reach everything, using the same
 # secrets the nightly run uses. It sends one Telegram message if Telegram is
 # set up, then runs the data-source check on five trending coins, including
 # the exact holder check when SOLANA_RPC_URL is set. It never trades.
@@ -21,6 +21,8 @@ jobs:
         working-directory: paper-desk
     env:
       SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+      ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+      ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
@@ -42,8 +44,24 @@ jobs:
           [ -n "$TELEGRAM_CHAT_ID" ] || { echo "TELEGRAM_CHAT_ID is not set (check the name, in capitals)"; exit 1; }
           npm run --silent telegram
 
-      - name: Data sources
+      - name: Memecoin desk sources
         if: always()
         run: |
           if [ -n "$SOLANA_RPC_URL" ]; then echo "SOLANA_RPC_URL is set: testing exact holder checks"; else echo "SOLANA_RPC_URL not set: holder checks use GeckoTerminal"; fi
           npm run --silent check -- --trending --n 5 --strict
+
+      - name: Crypto desk sources (Coinbase)
+        if: always()
+        run: npm run --silent check -- --desk crypto --n 5
+
+      # Proves the keys work on the paper account. A check never places an order.
+      - name: Stocks desk (Alpaca paper account)
+        if: always()
+        run: |
+          if [ -z "$ALPACA_API_KEY_ID" ] && [ -z "$ALPACA_API_SECRET_KEY" ]; then
+            echo "Alpaca keys not set yet: skipped"
+            exit 0
+          fi
+          [ -n "$ALPACA_API_KEY_ID" ] || { echo "ALPACA_API_KEY_ID is not set (check the name, in capitals)"; exit 1; }
+          [ -n "$ALPACA_API_SECRET_KEY" ] || { echo "ALPACA_API_SECRET_KEY is not set (check the name, in capitals)"; exit 1; }
+          npm run --silent check -- --desk stocks --n 5

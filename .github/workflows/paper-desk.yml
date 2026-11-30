@@ -1,9 +1,11 @@
 name: paper desk
 
 # Paper trading only: no wallet and nothing that can move money. Each run is
-# one fresh night. It watches new Solana pools, trades on paper at real quotes
-# with fees, writes the report to the run summary, and commits it to the
-# paper-desk-results branch, whose README totals every night so far.
+# one fresh night for two desks in one process: the memecoin desk (new Solana
+# pools) and the crypto desk (major coins on Coinbase data). Both trade on
+# paper at real quotes with fees, write their reports to the run summary, and
+# commit them to the paper-desk-results branch. The stocks desk has its own
+# workflow, because it follows US market hours.
 #
 # Optional repository secrets:
 #   SOLANA_RPC_URL                       exact holder checks (Helius free plan works)
@@ -54,30 +56,35 @@ jobs:
           node-version: '22'
 
       - name: Check every data source answers
-        run: npm run check -- --trending --n 10 || true
+        run: |
+          npm run check -- --trending --n 10 || true
+          npm run check -- --desk crypto || true
 
-      - name: Run one night on paper
+      - name: Run one night on paper, memecoins and crypto together
         # Leaves time for the report steps even if the night overruns.
         timeout-minutes: 345
         env:
           HOURS: ${{ inputs.hours || '4.75' }}
           WARMUP: ${{ inputs.warmup || '40' }}
-        run: node --disable-warning=ExperimentalWarning src/cli.js run --hours "$HOURS" --warmup "$WARMUP" --grace 10
+        run: node --disable-warning=ExperimentalWarning src/cli.js run --desks meme,crypto --hours "$HOURS" --warmup "$WARMUP" --grace 10
 
       - name: Report
         if: always()
         run: |
-          {
-            echo '```'
-            npm run --silent report
-            echo
-            npm run --silent tune
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          for desk in meme crypto; do
+            {
+              echo '```'
+              node --disable-warning=ExperimentalWarning src/cli.js report --desk "$desk"
+              echo
+              node --disable-warning=ExperimentalWarning src/cli.js tune --desk "$desk"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
 
-      - name: Save the report to the paper-desk-results branch
+      - name: Save the reports to the paper-desk-results branch
         if: always()
         env:
+          DESKS: meme,crypto
           RUN_LABEL: run${{ github.run_number }}
         run: bash ci/save-results.sh
 
