@@ -1,0 +1,106 @@
+RESEARCH 2026-11-30 · 83 variants tried · 0 of 9 families passed
+  crypto majors (Coinbase): 2017-01-01 to 2026-11-29, 3620 days, 12 symbols
+  US ETFs (Alpaca, SIP feed): 2016-01-04 to 2026-11-27, 2742 days, 20 symbols
+  crypto desk rules on 5-minute bars (BTC-USD, ETH-USD, SOL-USD): 2026-04-04 to 2026-11-30, 241 days
+
+THE LIVE CRYPTO DESK'S OWN SETTINGS on 241 days of 5-minute bars: 3871 trades, -97.2% over the period (-99.5% a year), worst drawdown -97.2%
+
+fail  trend-average on crypto majors (Coinbase) (6 variants)
+      out of sample 2019-01-02 to 2026-11-29: +17.7% a year, Sharpe 0.62, worst drawdown -59.9%, 745 trades
+      buy and hold, same days: +22.5% a year, Sharpe 0.65, worst drawdown -82.8%
+      ✓ profitable after costs, out of sample: 0.62 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.44 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.10 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.12 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.06 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 745 (needs ≥ 30)
+      settings picked most often: trend-average:sma50-vol
+
+fail  trend-breakout on crypto majors (Coinbase) (4 variants)
+      out of sample 2019-01-02 to 2026-11-29: +22.5% a year, Sharpe 0.77, worst drawdown -45.3%, 421 trades
+      buy and hold, same days: +22.5% a year, Sharpe 0.65, worst drawdown -82.8%
+      ✓ profitable after costs, out of sample: 0.77 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.63 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.20 (needs ≥ 0.95)
+      ✗ probability of overfitting: 0.79 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.18 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 421 (needs ≥ 30)
+      settings picked most often: trend-breakout:20d-vol
+
+fail  momentum-rotation on crypto majors (Coinbase) (12 variants)
+      out of sample 2019-01-02 to 2026-11-29: +23.9% a year, Sharpe 0.68, worst drawdown -81.9%, 58 trades
+      buy and hold, same days: +22.5% a year, Sharpe 0.65, worst drawdown -82.8%
+      ✓ profitable after costs, out of sample: 0.68 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.50 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.13 (needs ≥ 0.95)
+      ✗ probability of overfitting: 0.61 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.22 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 58 (needs ≥ 30)
+      settings picked most often: momentum-rotation:252d-top1-abs
+
+fail  mean-reversion on crypto majors (Coinbase) (6 variants)
+      out of sample 2019-01-02 to 2026-11-29: +1.3% a year, Sharpe 0.17, worst drawdown -15.6%, 257 trades
+      buy and hold, same days: +22.5% a year, Sharpe 0.65, worst drawdown -82.8%
+      ✗ profitable after costs, out of sample: 0.17 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0.44 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.01 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.11 (needs ≤ 0.5)
+      ✗ still profitable at 2x costs: -0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 257 (needs ≥ 30)
+      settings picked most often: mean-reversion:rsi2<5-exit-rsi70
+
+fail  trend-average on US ETFs (Alpaca, SIP feed) (6 variants)
+      out of sample 2018-01-04 to 2026-11-27: +2.8% a year, Sharpe 0.41, worst drawdown -11.8%, 1164 trades
+      buy and hold, same days: +10.3% a year, Sharpe 0.74, worst drawdown -29.7%
+      ✗ profitable after costs, out of sample: 0.41 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.61 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.51 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.35 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.03 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 1164 (needs ≥ 30)
+      settings picked most often: trend-average:sma200-equal
+
+fail  trend-breakout on US ETFs (Alpaca, SIP feed) (4 variants)
+      out of sample 2018-01-04 to 2026-11-27: +2.1% a year, Sharpe 0.45, worst drawdown -9.5%, 903 trades
+      buy and hold, same days: +10.3% a year, Sharpe 0.74, worst drawdown -29.7%
+      ✗ profitable after costs, out of sample: 0.45 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.61 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.57 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.30 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.02 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 903 (needs ≥ 30)
+      settings picked most often: trend-breakout:20d-equal
+
+fail  momentum-rotation on US ETFs (Alpaca, SIP feed) (12 variants)
+      out of sample 2018-01-04 to 2026-11-27: +9.1% a year, Sharpe 0.53, worst drawdown -30.8%, 78 trades
+      buy and hold, same days: +10.3% a year, Sharpe 0.74, worst drawdown -29.7%
+      ✓ profitable after costs, out of sample: 0.53 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.78 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.65 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.16 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.11 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 78 (needs ≥ 30)
+      settings picked most often: momentum-rotation:252d-top3
+
+fail  mean-reversion on US ETFs (Alpaca, SIP feed) (6 variants)
+      out of sample 2018-01-04 to 2026-11-27: +1.6% a year, Sharpe 0.39, worst drawdown -9.2%, 1547 trades
+      buy and hold, same days: +10.3% a year, Sharpe 0.74, worst drawdown -29.7%
+      ✗ profitable after costs, out of sample: 0.39 (needs Sharpe ≥ 0.5)
+      ✓ holds across walk-forward windows: 0.72 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0.49 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.50 (needs ≤ 0.5)
+      ✓ still profitable at 2x costs: 0.01 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 1547 (needs ≥ 30)
+      settings picked most often: mean-reversion:rsi2<5-exit-rsi70
+
+fail  crypto-desk-rules on crypto desk rules on 5-minute bars (BTC-USD, ETH-USD, SOL-USD) (27 variants)
+      out of sample 2026-07-03 to 2026-11-30: -95.5% over 151 days, Sharpe -50.96, worst drawdown -95.5%, 3363 trades
+      ✗ profitable after costs, out of sample: -50.96 (needs Sharpe ≥ 0.5)
+      ✗ holds across walk-forward windows: 0 (needs ≥ 60% of windows up)
+      ✗ deflated Sharpe (luck ruled out): 0 (needs ≥ 0.95)
+      ✓ probability of overfitting: 0.02 (needs ≤ 0.5)
+      ✗ still profitable at 2x costs: -1.00 (needs yearly return > 0)
+      ✓ enough trades to mean anything: 3363 (needs ≥ 30)
+      settings picked most often: crypto-desk-rules:pass74-stop-1-trail0.5
+
+Nothing passed. That is a useful answer: none of these rules showed an edge that survives costs, unseen data and the number of ideas tried.
