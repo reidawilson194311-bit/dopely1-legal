@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-import { join, dirname } from 'node:path';
-import { loadSettings, env, holdersSource } from './settings.js';
+import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { deskSettings, env, holdersSource, dbPath, DESKS } from './settings.js';
 import { makeSources } from './sources.js';
 import { openDb } from './db.js';
-import { Desk, windowAround, coinAgeMin } from './desk.js';
+import { windowAround, coinAgeMin } from './desk.js';
+import { makeDesk, routeCommand } from './desks.js';
 import { scanCoin } from './seats/scanner.js';
 import { scoreCoin } from './seats/analyst.js';
 import { sizeTicket, paperBuy, paperSell } from './seats/executor.js';
-import { readdirSync, readFileSync } from 'node:fs';
-import { buildReport, nightSummary, resultsPage, money, hhmm } from './report.js';
+import { scanSymbol, scoreSymbol, spreadBps } from './liquid/strategy.js';
+import { buildReport, nightSummary, resultsPage, resultsIndex, money, hhmm } from './report.js';
 import { tune } from './tune.js';
 import { telegram } from './telegram.js';
 
@@ -22,13 +24,18 @@ const flag = (name) => {
   return v === undefined || v.startsWith('--') ? true : v;
 };
 
-const settings = loadSettings(flag('settings') ? join(process.cwd(), flag('settings')) : undefined);
 const e = env();
+/** The desk a single-desk command is about: --desk meme|crypto|stocks, default meme. */
+const deskArg = String(flag('desk') || 'meme');
+if (!DESKS[deskArg]) throw new Error(`unknown desk ${deskArg}. Desks: ${Object.keys(DESKS).join(', ')}`);
+const settingsPath = flag('settings') ? join(process.cwd(), flag('settings')) : undefined;
 
 async function main() {
   switch (cmd) {
     case 'check':
-      return check();
+      return deskArg === 'meme' ? check() : checkLiquid(deskArg);
+    case 'results-index':
+      return resultsIndexCmd();
     case 'run':
       return run();
     case 'report':
@@ -44,14 +51,20 @@ async function main() {
     default:
       console.log(`paper desk. Real market data, simulated fills, no wallet.
 
+  Desks: meme (Solana memecoins), crypto (majors, Coinbase data), stocks (Alpaca paper account).
+  Every command takes --desk NAME; the default is meme.
+
   npm run check                 proof: the 20 newest pools through every seat, right now
   npm run check -- --trending   same, on GeckoTerminal's trending pools (older, liquid coins)
+  npm run check -- --desk crypto   the same proof for another desk
   npm run desk                  run every night in NIGHT_WINDOW, report after each
-  npm run desk -- --hours 2     one session starting now, report REPORT_GRACE_MIN after it
-                  [--grace 5]   ...or this many minutes after it
+  npm run desk -- --desks meme,crypto --hours 2   several desks in one process, one Telegram chat
+                  [--grace 5]   report this many minutes after the window
                   [--warmup 40] watch this many minutes before entries open
+  npm run desk -- --desk stocks --session   today's US market session, from Alpaca's clock
   node src/cli.js night-json    the last night as one line of JSON
-  node src/cli.js results DIR   a results page from a folder of night-json files
+  node src/cli.js results DIR   a desk's results page from a folder of night-json files
+  node src/cli.js results-index ROOT   the page that totals every desk
   npm run report [-- --night N] the report for the last (or Nth) night
   npm run tune   [-- --night N] which setting would have changed last night
   npm run telegram              find your chat id and send a test message`);
@@ -61,8 +74,8 @@ async function main() {
 /** The article's proof prompt: real responses only, errors shown instead of numbers. */
 async function check() {
   const sources = makeSources(e);
-  const hs = holdersSource(settings, e);
-  const s = settings;
+  const s = deskSettings('meme', settingsPath);
+  const hs = holdersSource(s, e);
   console.log(`PAPER desk check · holders via ${hs} · RPC ${e.rpcIsPublic ? 'public (no SOLANA_RPC_URL)' : 'from SOLANA_RPC_URL'}`);
 
   let pools;
@@ -146,58 +159,145 @@ async function check() {
 }
 
 async function run() {
-  const hours = flag('hours');
-  const db = openDb(e.dbPath);
+  const names = String(flag('desks') || deskArg).split(',').map((x) => x.trim()).filter(Boolean);
+  for (const n of names) if (!DESKS[n]) throw new Error(`unknown desk ${n}. Desks: ${Object.keys(DESKS).join(', ')}`);
   const tg = e.telegramToken && e.telegramChatId ? telegram({ token: e.telegramToken, chatId: e.telegramChatId }) : null;
-  const desk = new Desk({
-    db,
-    sources: makeSources(e),
-    settings,
-    holdersSource: holdersSource(settings, e),
-    send: tg ? (m) => tg.send(m) : null,
-    reportDir: join(dirname(e.dbPath), 'reports'),
-  });
+  const desks = new Map(
+    names.map((n) => [n, makeDesk(n, { e, send: tg ? (m) => tg.send(m) : null, settingsPath: names.length === 1 ? settingsPath : undefined })]),
+  );
   let stopping = false;
-  if (tg) tg.listen((text) => desk.command(text), () => stopping);
-  console.log(`PAPER desk · holders via ${desk.holdersSource} · Telegram ${tg ? 'on' : 'off (console only)'} · db ${e.dbPath}`);
-  if (desk.holdersSource === 'geckoterminal') {
-    console.log('holder check uses GeckoTerminal snapshots (can be an hour old). Set SOLANA_RPC_URL for exact numbers.');
+  // One listener for every desk in this process: Telegram allows only one reader per bot at a time.
+  if (tg) tg.listen((text) => routeCommand(text, desks), () => stopping);
+  console.log(`PAPER · desks ${names.join(', ')} · Telegram ${tg ? 'on' : 'off (console only)'} · data ${e.dataDir}`);
+  if (desks.get('meme')?.holdersSource === 'geckoterminal') {
+    console.log('meme holder check uses GeckoTerminal snapshots (can be an hour old). Set SOLANA_RPC_URL for exact numbers.');
   }
-
-  if (hours !== undefined) {
-    const h = Number(hours);
-    const warmup = flag('warmup') !== undefined ? Number(flag('warmup')) : 0;
-    const grace = flag('grace') !== undefined ? Number(flag('grace')) : settings.REPORT_GRACE_MIN;
-    if (!(h > 0)) throw new Error('--hours needs a number, e.g. --hours 2');
-    if (!(warmup >= 0) || !(grace >= 0)) throw new Error('--warmup and --grace need minutes, e.g. --warmup 40');
-    // The feed starts now; entries open after the warmup, once the watchlist has coins old enough to score.
-    const start = Date.now() + warmup * MIN;
-    const end = start + h * 3_600_000;
-    desk.startNight({ windowStart: start, windowEnd: end, reportAt: end + grace * MIN });
-    if (!warmup) console.log('one session. Coins need time to age into the Analyst window, so the first hour is mostly watching.');
-    await desk.runNight();
+  const finish = () => {
     stopping = true;
     // A Telegram long-poll can still be open; nothing is left to wait for.
     process.exit(process.exitCode ?? 0);
+  };
+
+  if (flag('session')) {
+    // Stocks: the session comes from the broker's own clock and calendar, holidays and half days included.
+    if (names.length !== 1 || names[0] !== 'stocks') throw new Error('--session is for the stocks desk on its own');
+    const desk = desks.get('stocks');
+    const s = desk.settings;
+    const sess = await desk.rawMarket.session();
+    if (!sess) {
+      console.log('US market closed today. Nothing to do.');
+      return finish();
+    }
+    const windowStart = Math.max(Date.now(), sess.open + s.ENTRY_AFTER_OPEN_MIN * MIN);
+    const windowEnd = sess.close - s.ENTRY_STOP_BEFORE_CLOSE_MIN * MIN;
+    const reportAt = sess.close - s.FLATTEN_BEFORE_CLOSE_MIN * MIN;
+    if (Date.now() >= windowEnd) {
+      console.log(`Too late: entries would have to stop at ${hhmm(windowEnd)}.`);
+      return finish();
+    }
+    desk.startNight({ windowStart, windowEnd, reportAt });
+    await desk.runNight();
+    return finish();
   }
 
+  const hours = flag('hours');
+  if (hours !== undefined) {
+    const h = Number(hours);
+    const warmup = flag('warmup') !== undefined ? Number(flag('warmup')) : 0;
+    if (!(h > 0)) throw new Error('--hours needs a number, e.g. --hours 2');
+    if (!(warmup >= 0)) throw new Error('--warmup needs minutes, e.g. --warmup 40');
+    // The feeds start now; entries open after the warmup, once the meme watchlist has coins old enough to score.
+    const start = Date.now() + warmup * MIN;
+    const end = start + h * 3_600_000;
+    for (const desk of desks.values()) {
+      const grace = flag('grace') !== undefined ? Number(flag('grace')) : desk.settings.REPORT_GRACE_MIN ?? 30;
+      desk.startNight({ windowStart: start, windowEnd: end, reportAt: end + grace * MIN });
+    }
+    await Promise.all([...desks.values()].map((d) => d.runNight()));
+    return finish();
+  }
+
+  if (desks.has('stocks')) throw new Error('the stocks desk follows market hours: run it with --desk stocks --session');
+  await Promise.all([...desks.values()].map((d) => everyNight(d)));
+}
+
+/** Run one desk every night in its NIGHT_WINDOW, picking a night back up after a restart. */
+async function everyNight(desk) {
+  const s = desk.settings;
   for (;;) {
     if (!desk.resume()) {
-      const w = windowAround(Date.now(), settings.NIGHT_WINDOW);
-      const warmStart = w.start - settings.WARMUP_MIN * MIN;
+      const w = windowAround(Date.now(), s.NIGHT_WINDOW);
+      const warmStart = w.start - (s.WARMUP_MIN ?? 0) * MIN;
       if (Date.now() < warmStart) {
-        console.log(`${hhmm(Date.now())} next window ${hhmm(w.start)} -> ${hhmm(w.end)}, watching from ${hhmm(warmStart)}`);
+        console.log(`${hhmm(Date.now())} ${desk.tag} next window ${hhmm(w.start)} -> ${hhmm(w.end)}, watching from ${hhmm(warmStart)}`);
         await new Promise((r) => setTimeout(r, warmStart - Date.now()));
       }
-      desk.startNight({ windowStart: w.start, windowEnd: w.end, reportAt: w.end + settings.REPORT_GRACE_MIN * MIN });
+      desk.startNight({ windowStart: w.start, windowEnd: w.end, reportAt: w.end + (s.REPORT_GRACE_MIN ?? 30) * MIN });
     }
     await desk.runNight();
   }
 }
 
+/**
+ * The proof for a liquid desk: its universe, every symbol through the Scanner
+ * and Analyst, then the best one sized. Crypto shows a paper round trip;
+ * stocks shows the spread only, because a check never places an order.
+ */
+async function checkLiquid(name) {
+  const desk = makeDesk(name, { e, settingsPath });
+  const market = desk.rawMarket;
+  const s = desk.settings;
+  console.log(`PAPER ${name} check · ${market.venue}`);
+  try {
+    if (name === 'stocks') {
+      const sess = await market.session();
+      console.log(sess ? `market ${sess.isOpen ? 'OPEN' : 'closed right now'} · today ${hhmm(sess.open)} -> ${hhmm(sess.close)} (this machine's time)` : 'market closed all day today');
+    }
+    let symbols = await market.universe();
+    symbols = symbols.slice(0, Number(flag('n')) || symbols.length);
+    console.log(`universe: ${symbols.length} symbols\n`);
+    if (!symbols.length) return;
+    const bars = await market.bars(symbols);
+    const quotes = await market.quotes(symbols);
+    const now = Date.now();
+    const scored = [];
+    for (const sym of symbols) {
+      const b = bars.get(sym) || [];
+      const q = quotes.get(sym);
+      const kill = scanSymbol({ bars: b, quote: q, now }, s);
+      if (kill) {
+        console.log(`  ${sym.padEnd(10)} scanner  ✗ ${kill}`);
+        continue;
+      }
+      const a = scoreSymbol({ bars: b, quote: q }, s);
+      const parts = Object.entries(a.parts).map(([k, v]) => `${k} ${v}`).join(' ');
+      console.log(`  ${sym.padEnd(10)} analyst  ${a.pass ? '✓' : '✗'} ${a.score} (${parts})${a.pass ? '' : ` · ${a.reason.split(' · ')[1]}`}`);
+      scored.push({ sym, a, q });
+    }
+    console.log(`\n${symbols.length - scored.length} of ${symbols.length} cut by the Scanner, ${scored.length} scored, ${scored.filter((x) => x.a.pass).length} passed.`);
+    if (!scored.length) return;
+    const best = scored.sort((x, y) => y.a.score - x.a.score)[0];
+    const { ticket } = sizeTicket({ freeStack: s.START_STACK_USD, liqUsd: best.a.hourUsd }, s);
+    console.log(`\nExecutor, as if the stack were ${money(s.START_STACK_USD)}: best is ${best.sym} (score ${best.a.score}), ticket ${money(ticket)}`);
+    if (name === 'crypto') {
+      const fill = await market.buy(best.sym, ticket);
+      const sale = await market.sell(best.sym, fill.qty);
+      const rt = sale.proceeds - ticket;
+      console.log(`  paper buy at the ask ${fill.price}, fee ${money(fill.fee)}; sell right back at the bid ${sale.price}, fee ${money(sale.fee)}`);
+      console.log(`  ${money(sale.proceeds)} back: ${rt >= 0 ? '+' : ''}${money(rt)} (${((rt / ticket) * 100).toFixed(2)}%) just for the round trip.`);
+    } else {
+      const sp = spreadBps(best.q);
+      console.log(`  bid ${best.q.bid} / ask ${best.q.ask}: an instant round trip costs about ${sp == null ? '?' : (sp / 100).toFixed(2)}% (no commission). No order placed by a check.`);
+    }
+  } catch (err) {
+    console.log(`${name} source failed: ${err.message}`);
+    process.exitCode = 1;
+  }
+}
+
 /** The last night as one JSON line, for the results branch. Exits 1 when there is no night. */
 function nightJson() {
-  const db = openDb(e.dbPath);
+  const db = openDb(dbPath(deskArg, e));
   const id = lastNight(db);
   if (!id) {
     console.error('no nights in the db');
@@ -215,7 +315,21 @@ function results() {
     .filter((f) => f.endsWith('.json'))
     .sort()
     .map((f) => ({ file: f.replace(/\.json$/, ''), ...JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
-  console.log(resultsPage(nights));
+  console.log(resultsPage(nights, deskArg));
+}
+
+/** The front page of the results branch: one line of totals per desk. */
+function resultsIndexCmd() {
+  const root = args[1];
+  if (!root) throw new Error('usage: results-index ROOT');
+  const desks = Object.keys(DESKS).map((name) => {
+    const dir = join(root, name, 'nights');
+    const nights = existsSync(dir)
+      ? readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')))
+      : [];
+    return { name, nights };
+  });
+  console.log(resultsIndex(desks));
 }
 
 function lastNight(db) {
@@ -226,13 +340,13 @@ function lastNight(db) {
 }
 
 function report() {
-  const db = openDb(e.dbPath);
+  const db = openDb(dbPath(deskArg, e));
   const id = lastNight(db);
   console.log(id ? buildReport(db, id) : 'no nights yet. Run `npm run desk` first.');
 }
 
 function tuneCmd() {
-  const db = openDb(e.dbPath);
+  const db = openDb(dbPath(deskArg, e));
   const id = flag('night')
     ? Number(flag('night'))
     : db.prepare('SELECT id FROM nights WHERE ended_at IS NOT NULL ORDER BY id DESC LIMIT 1').get()?.id;

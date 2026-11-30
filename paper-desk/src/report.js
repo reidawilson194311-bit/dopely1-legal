@@ -26,6 +26,11 @@ export function reasonKey(reason) {
   if ((m = r.match(/^error: (\w+)/))) return `error (${m[1]})`;
   if (r.startsWith('token-2022 transfer fee')) return 'token-2022 transfer fee';
   if (r.startsWith('score ')) return 'score below pass';
+  if ((m = r.match(/^volume .* < (.*)$/))) return `volume < ${m[1]}`;
+  if ((m = r.match(/^spread .* > (.*)$/))) return `spread > ${m[1]} bps`;
+  if ((m = r.match(/^price .* < (.*)$/))) return `price < ${m[1]}`;
+  if (r.startsWith('not enough bars')) return 'not enough bars';
+  if (r.startsWith('bars stale')) return 'bars stale';
   return r;
 }
 
@@ -75,17 +80,23 @@ export function buildReport(db, nightId, now = Date.now()) {
   const exits = tally(closed.map((t) => t.rule));
   const end = Math.min(n.ended_at ?? now, n.window_end);
   const winStart = Math.max(n.window_start, n.started_at);
+  const desk = n.desk || 'meme';
+  const liquid = desk !== 'meme';
+  const unit = liquid ? 'symbol' : 'coin';
+  const sym = (t) => (liquid ? t.symbol : `$${t.symbol}`);
+  const avg = closed.length ? closed.reduce((a, t) => a + t.pnl_pct, 0) / closed.length : null;
+  const feeLabel = desk === 'meme' ? 'venue + network, both sides' : desk === 'crypto' ? 'taker fee, both sides' : 'commission-free';
 
   const lines = [
-    `NIGHT ${n.id} ${hhmm(winStart)} -> ${hhmm(end)} (${dur(Math.max(0, end - winStart))}) · PAPER · holders via ${n.holders_source}${n.ended_at ? '' : ' · IN PROGRESS'}`,
-    `pools ${count(pools)} · coins ${count(coins)} · trades ${closed.length + open.length} · ${green.length} green / ${red.length} red · reds ${money(redSum)}${worst ? ` · worst ${money(worst.pnl_usd)} ($${worst.symbol})` : ''}`,
+    `${desk.toUpperCase()} ${desk === 'stocks' ? 'DAY' : 'NIGHT'} ${n.id} ${hhmm(winStart)} -> ${hhmm(end)} (${dur(Math.max(0, end - winStart))}) · PAPER${liquid ? '' : ` · holders via ${n.holders_source}`}${n.ended_at ? '' : ' · IN PROGRESS'}`,
+    `${liquid ? `symbols ${count(pools)}` : `pools ${count(pools)} · coins ${count(coins)}`} · trades ${closed.length + open.length} · ${green.length} green / ${red.length} red · reds ${money(redSum)}${worst ? ` · worst ${money(worst.pnl_usd)} (${sym(worst)})` : ''}`,
     best
-      ? `best $${best.symbol} · in ${money(best.ticket_usd)} · ${hhmm(best.opened_at)} -> ${hhmm(best.closed_at)} · ${signed(best.pnl_usd)} (${best.pnl_pct >= 0 ? '+' : ''}${best.pnl_pct}%) · score ${best.score}`
+      ? `best ${sym(best)} · in ${money(best.ticket_usd)} · ${hhmm(best.opened_at)} -> ${hhmm(best.closed_at)} · ${signed(best.pnl_usd)} (${best.pnl_pct >= 0 ? '+' : ''}${best.pnl_pct}%) · score ${best.score}`
       : 'best: no green trade',
-    `fees paid ${money(fees)} (venue + network, both sides)${exits.length ? ` · exits ${exits.map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`,
-    `scanner kills, latest reason per coin: ${kills.length ? kills.slice(0, 6).map(([k, v]) => `${k} ${count(v)}`).join(' · ') : 'none'}`,
-    `analyst: ${count(scored)} coins scored · ${count(passed)} passed${weakest.length ? ` · weakest part of the rest: ${weakest.slice(0, 2).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`,
-    open.length ? `open now: ${open.map((t) => `$${t.symbol} ${money(t.ticket_usd)}`).join(', ')} (not in the chain until closed)` : null,
+    `fees paid ${money(fees)} (${feeLabel})${avg == null ? '' : ` · avg trade ${avg >= 0 ? '+' : ''}${avg.toFixed(2)}% after fees`}${exits.length ? ` · exits ${exits.map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`,
+    `scanner kills, latest reason per ${unit}: ${kills.length ? kills.slice(0, 6).map(([k, v]) => `${k} ${count(v)}`).join(' · ') : 'none'}`,
+    `analyst: ${count(scored)} ${unit}s scored · ${count(passed)} passed${weakest.length ? ` · weakest part of the rest: ${weakest.slice(0, 2).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}`,
+    open.length ? `open now: ${open.map((t) => `${sym(t)} ${money(t.ticket_usd)}`).join(', ')} (not in the chain until closed)` : null,
     `chain ${chain.join(' -> ')}`,
     `final ${money(finalStack)} · ${(finalStack / n.start_stack).toFixed(2)}x`,
   ];
@@ -121,6 +132,7 @@ export function nightSummary(db, nightId) {
     from: hhmm(n.window_start),
     to: hhmm(n.window_end),
     tz: tz || 'local',
+    desk: n.desk || 'meme',
     finished: Boolean(n.ended_at),
     holders: n.holders_source,
     start: n.start_stack,
@@ -129,35 +141,81 @@ export function nightSummary(db, nightId) {
     green: t.green || 0,
     red: t.red || 0,
     fees: Math.round(t.fees * 100) / 100,
+    avgTradePct: (() => {
+      const r = one("SELECT AVG(pnl_pct) AS a FROM trades WHERE night_id = ? AND status = 'closed'").a;
+      return r == null ? null : Math.round(r * 100) / 100;
+    })(),
     pools: one('SELECT COUNT(*) AS c FROM pools WHERE night_id = ?').c,
     scored: one('SELECT COUNT(DISTINCT mint) AS c FROM scores WHERE night_id = ?').c,
     sourceOutages: one("SELECT COUNT(*) AS c FROM events WHERE night_id = ? AND kind = 'source' AND msg LIKE '%(3 in a row)%'").c,
   };
 }
 
-/** The results page: a row a night and the running total. Unfinished nights are listed but not totalled. */
-export function resultsPage(nights) {
+export const DESK_TITLES = { meme: 'Memecoin desk (Solana)', crypto: 'Crypto desk (majors on Coinbase data)', stocks: 'Stocks desk (Alpaca paper account)' };
+const sessionWord = (desk) => (desk === 'stocks' ? 'day' : 'night');
+const fmtPct = (v) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+
+/** Totals over finished sessions, shared by a desk's page and the front page. */
+function totals(nights) {
   const done = nights.filter((x) => x.finished);
-  const totalIn = done.reduce((a, x) => a + x.start, 0);
-  const totalOut = done.reduce((a, x) => a + x.final, 0);
-  const fees = done.reduce((a, x) => a + x.fees, 0);
-  const up = done.filter((x) => x.final > x.start).length;
+  const trades = done.reduce((a, x) => a + x.trades, 0);
+  const closedAvg = done.filter((x) => x.avgTradePct != null);
+  // Average trade over all trades, weighting each session by its trade count.
+  const weighted = closedAvg.reduce((a, x) => a + x.avgTradePct * x.trades, 0);
+  const weight = closedAvg.reduce((a, x) => a + x.trades, 0);
+  return {
+    done,
+    totalIn: done.reduce((a, x) => a + x.start, 0),
+    totalOut: done.reduce((a, x) => a + x.final, 0),
+    fees: done.reduce((a, x) => a + x.fees, 0),
+    up: done.filter((x) => x.final > x.start).length,
+    trades,
+    avg: weight ? weighted / weight : null,
+  };
+}
+
+/** One desk's results page: a row a session and the running total. Unfinished sessions are listed but not totalled. */
+export function resultsPage(nights, desk = 'meme') {
+  const word = sessionWord(desk);
+  const t = totals(nights);
   const rows = nights.map((x) => {
     const notes = [!x.finished && 'did not finish', x.sourceOutages && `source down ${x.sourceOutages}x`].filter(Boolean).join(', ');
-    return `| ${x.file} | ${x.from}-${x.to} ${x.tz || 'UTC'} | ${money(x.start)} | ${money(x.final)} | ${(x.final / x.start).toFixed(2)}x | ${x.trades} | ${x.green} / ${x.red} | ${money(x.fees)} | ${x.pools.toLocaleString('en-US')} | ${notes} |`;
+    return `| ${x.file} | ${x.from}-${x.to} ${x.tz || 'UTC'} | ${money(x.start)} | ${money(x.final)} | ${(x.final / x.start).toFixed(2)}x | ${x.trades} | ${x.green} / ${x.red} | ${fmtPct(x.avgTradePct ?? null)} | ${money(x.fees)} | ${x.pools.toLocaleString('en-US')} | ${notes} |`;
+  });
+  return [
+    `# ${DESK_TITLES[desk] || 'Paper desk'}: results`,
+    '',
+    `Paper trading only: no wallet and no real money. Every ${word} starts fresh at the same stack.`,
+    `Each ${word} has its full report and tuning notes in \`nights/\`.`,
+    '',
+    t.done.length
+      ? `**${t.done.length} ${word}${t.done.length === 1 ? '' : 's'}: ${money(t.totalIn)} in, ${money(t.totalOut)} out, ${(t.totalOut / t.totalIn).toFixed(2)}x. ${t.up} of ${t.done.length} finished above their start. Fees paid ${money(t.fees)}.**`
+      : `**No finished ${word}s yet.**`,
+    '',
+    `| ${word === 'day' ? 'Day' : 'Night'} | Entries | Start | Final | x | Trades | Green / Red | Avg trade | Fees | ${desk === 'meme' ? 'Pools' : 'Symbols'} | Notes |`,
+    '|---|---|---|---|---|---|---|---|---|---|---|',
+    ...rows,
+  ].join('\n');
+}
+
+/** The front page: one line per desk, so the three can be compared at a glance. */
+export function resultsIndex(desks) {
+  const rows = desks.map(({ name, nights }) => {
+    const t = totals(nights);
+    const word = sessionWord(name);
+    if (!t.done.length) return `| [${DESK_TITLES[name]}](${name}/) | no finished ${word}s yet | | | | | |`;
+    return `| [${DESK_TITLES[name]}](${name}/) | ${t.done.length} ${word}${t.done.length === 1 ? '' : 's'} | ${money(t.totalIn)} → ${money(t.totalOut)} | ${(t.totalOut / t.totalIn).toFixed(2)}x | ${t.up} of ${t.done.length} | ${t.trades} · avg ${fmtPct(t.avg)} | ${money(t.fees)} |`;
   });
   return [
     '# Paper desk results',
     '',
-    'Paper trading only: no wallet and no real money. Every night starts fresh at the same stack.',
-    'Each night has its full report and tuning notes in `nights/`.',
+    'Paper trading only: no wallet and no real money. Three desks run the same kind of rules on different markets.',
+    'Every session starts fresh at the same stack, so the totals add up separate sessions, not one growing account.',
     '',
-    done.length
-      ? `**${done.length} night${done.length === 1 ? '' : 's'}: ${money(totalIn)} in, ${money(totalOut)} out, ${(totalOut / totalIn).toFixed(2)}x. ${up} of ${done.length} finished above their start. Fees paid ${money(fees)}.**`
-      : '**No finished nights yet.**',
-    '',
-    '| Night | Entries | Start | Final | x | Trades | Green / Red | Fees | Pools | Notes |',
-    '|---|---|---|---|---|---|---|---|---|---|',
+    '| Desk | Sessions | In → out | x | Sessions up | Trades · avg trade after fees | Fees |',
+    '|---|---|---|---|---|---|---|',
     ...rows,
+    '',
+    'Tap a desk for every session and its full report. A single session proves nothing either way: look for the same answer over weeks.',
   ].join('\n');
 }

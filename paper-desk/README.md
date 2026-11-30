@@ -10,6 +10,17 @@ The point is to answer one question honestly: do these rules make money after
 fees? The article's own posts say its numbers were simulated, and its trade log
 charged no fees. This desk charges them on every fill.
 
+**Three desks**, so the same kind of rules can be compared across markets:
+
+| Desk | Market | Runs | Fills | Round-trip cost seen in testing |
+|---|---|---|---|---|
+| `meme` | New Solana memecoins | Overnight | Real Jupiter quotes, plus the article's venue fees | ~7% on a $15 ticket |
+| `crypto` | Major coins (BTC, ETH, SOL…) on Coinbase data | Overnight, in the same process | Live best bid/ask, 0.6% taker fee each side | ~1.3% |
+| `stocks` | The 50 most active US stocks | US market hours | Real orders on an Alpaca **paper** account | The spread only, no commission |
+
+All three tag their Telegram messages (`[MEME]`, `[CRYPTO]`, `[STOCKS]`), so
+they can share one chat.
+
 ```
   GeckoTerminal new pools ──> watchlist (6 h) ──> SCANNER ──> ANALYST ──> EXECUTOR ──> RISK
                                    ▲                 │            │           │           │
@@ -31,6 +42,11 @@ npm run desk                  # every night in NIGHT_WINDOW (23:45-06:30 local),
 npm run report                # the last night's report again
 npm run tune                  # which one setting would have changed last night
 npm test
+
+# the other desks: add --desk crypto or --desk stocks to check, report and tune
+npm run check -- --desk crypto
+npm run desk -- --desks meme,crypto --hours 2     # two desks, one process, one Telegram chat
+npm run desk -- --desk stocks --session           # today's US session, from Alpaca's clock
 ```
 
 On the newest pools, `check` almost always shows 20 of 20 dead on liquidity.
@@ -49,8 +65,9 @@ Copy `.env.example` to `.env`.
 |---|---|
 | `SOLANA_RPC_URL` | The public RPC refuses `getTokenLargestAccounts`, so without your own RPC the holder check uses GeckoTerminal's snapshot, which can be an hour old. Helius's free plan works. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Alerts, commands and the morning report on your phone. Make a bot with @BotFather, then `npm run telegram` finds your chat id. |
+| `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` | The stocks desk only: **paper** keys from a free Alpaca account. The code only ever calls Alpaca's paper endpoint. |
 | `JUPITER_API_URL`, `JUPITER_API_KEY` | Only if the keyless lite API stops answering. |
-| `DESK_DB` | Where the SQLite log lives. Default `data/desk.db`. |
+| `DESK_DIR` | Where each desk's SQLite log lives (`meme.db`, `crypto.db`, `stocks.db`). Default `data/`. |
 
 ## The seats
 
@@ -107,28 +124,68 @@ gets the same answer, and every answer is in the log with its reason.
 7. **Night end closes everything.** Anything still open at report time is sold
    at a real quote, so each night is a closed book.
 
+## The crypto and stocks desks
+
+Same four seats and the same Chief, with rules for markets that can't be
+rugged (`src/liquid/`). Every scan reads 5-minute bars and the live quote:
+
+- **Scanner** cuts on data (enough fresh bars), price (stocks: at least $5),
+  the last hour's dollar volume, and the bid/ask spread.
+- **Analyst** scores 0–100, 74 to pass: **flow** 25 (volume on up bars vs down
+  bars in the last hour), **turnover** 20 (this hour's volume vs the hour
+  before; 4x or more is a spike and scores low), **move** 20 (+0.3% to +1.5% in
+  15 minutes is best; more is chasing, and +4% in the hour scores nothing),
+  **trend** 20 (above a rising 1-hour average), **spread** 15.
+- **Executor** sizes like the memecoin desk: 22% of free cash, one position,
+  never the same symbol twice at once.
+- **Risk** uses a tighter stop and trail, because majors move less than
+  memecoins. Crypto: −1.5% stop, 1% trail. Stocks: −1% stop, 0.8% trail. Any
+  position still open after `MAX_HOLD_MIN` (3 hours for crypto, 2 for stocks)
+  is sold.
+
+Settings are in `settings-crypto.json` and `settings-stocks.json`.
+
+- **Crypto** trades the coins in `SYMBOLS` that did at least $5M on Coinbase in
+  the last day. Fills are paper fills at the live ask and bid, less a 0.6%
+  taker fee each side (`TAKER_FEE_PCT`; set it to your exchange's fee).
+- **Stocks** places real market orders, for a dollar amount, on an Alpaca
+  **paper** account, so the fills are Alpaca's. Bars and quotes come from
+  Alpaca's free IEX feed: real time, but IEX is a few percent of US volume, so
+  volumes are IEX volumes. Entries run from 30 minutes after the open to an hour
+  before the close, and everything is sold 30 minutes before the close. Nothing
+  is ever held overnight.
+
 ## Running it every night
 
 ### On GitHub, with nothing to install
 
-`.github/workflows/paper-desk.yml` runs one night every day on Pacific time:
-it starts at 11:03pm, watches for 40 minutes, takes entries from 11:45pm to
-4:30am, and reports around 4:40am. That is 4¾ hours of entries instead of the
-article's 6¾, because GitHub stops every job at 6 hours. GitHub schedules in
-UTC, so during daylight time (mid-March to early November) everything runs an
-hour later. Runs are free because the repository is public. To use another
-time zone, change the cron line and `TZ` in the workflow.
+Runs are free because the repository is public. Times are Pacific. GitHub
+schedules in UTC, so the overnight run moves an hour later in daylight time
+(mid-March to early November). The stocks run follows New York's clock all
+year.
 
-- **Results:** the `paper-desk-results` branch. Its README totals every night,
-  and `nights/` has each night's full report and tuning notes.
+- **Overnight, memecoins and crypto together** (`.github/workflows/paper-desk.yml`):
+  starts at 11:03pm, watches for 40 minutes, takes entries from 11:45pm to
+  4:30am, and reports around 4:40am. That is 4¾ hours of entries instead of the
+  article's 6¾, because GitHub stops every job at 6 hours.
+- **Stocks, market days** (`.github/workflows/paper-desk-stocks.yml`): starts
+  around 7:20am, takes entries until noon, sells everything by 12:30pm, and
+  reports. Holidays and half days come from Alpaca's calendar. Until the Alpaca
+  secrets are added, it skips quietly.
+
+- **Results:** the `paper-desk-results` branch. Its README totals each desk on
+  one line, and each desk's folder lists every session with its full report and
+  tuning notes.
 - **Run one now:** Actions → paper desk → Run workflow.
 - **Check the connections:** Actions → paper desk connection test → Run
   workflow. In about a minute it sends one Telegram message and checks every
-  data source, including the exact holder check if `SOLANA_RPC_URL` is set.
-- **Phone alerts and exact holder checks:** add the repository secrets
-  `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `SOLANA_RPC_URL` (Settings →
-  Secrets and variables → Actions).
-- **Stop it:** Actions → paper desk → ⋯ → Disable workflow.
+  desk's data sources: the exact holder check if `SOLANA_RPC_URL` is set,
+  Coinbase, and the Alpaca paper account once its keys are added.
+- **Secrets** (Settings → Secrets and variables → Actions): `TELEGRAM_BOT_TOKEN`
+  and `TELEGRAM_CHAT_ID` for phone alerts, `SOLANA_RPC_URL` for exact holder
+  checks, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` for the stocks desk.
+- **Stop a desk:** Actions → paper desk (or paper desk stocks) → ⋯ → Disable
+  workflow.
 
 ### On your own computer
 
@@ -143,10 +200,10 @@ A restart picks the current night back up from the database.
 
 ## Reading the results
 
-Each morning's report is in `data/reports/night-N.txt` and in Telegram:
+Each session's report is in `data/reports/<desk>-night-N.txt` and in Telegram:
 
 ```
-NIGHT 3 23:45 -> 06:30 (6h 45m) · PAPER · holders via rpc
+MEME NIGHT 3 23:45 -> 06:30 (6h 45m) · PAPER · holders via rpc
 pools 8,112 · coins 7,604 · trades 9 · 3 green / 6 red · reds -$9.84 · worst -$2.14 ($FOO)
 best $BAR · in $15.02 · 02:11 -> 02:48 · +$6.31 (+42%) · score 81
 fees paid $5.92 (venue + network, both sides) · exits stop 6, trail 3
@@ -173,7 +230,11 @@ starting stacks, the rules don't have an edge, and no setting change found by
 | `/report` | The report so far |
 | `yes` | Answer the goal question |
 
-Only messages from `TELEGRAM_CHAT_ID` are acted on.
+When more than one desk is running, a command goes to all of them, or to one
+if you add its name: `/status crypto`, `/pause meme`. A setting change must
+name its desk: `/pass 76 meme`. Only messages from `TELEGRAM_CHAT_ID`, sent
+while a run is going, are acted on, so a `/pause` sent at 4am won't pause the
+next night.
 
 ## Settings
 

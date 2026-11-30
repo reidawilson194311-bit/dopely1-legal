@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS nights (
   window_end INTEGER NOT NULL,
   report_at INTEGER NOT NULL,
   start_stack REAL NOT NULL,
+  desk TEXT NOT NULL DEFAULT 'meme',
   holders_source TEXT NOT NULL,
   settings_json TEXT NOT NULL,
   ended_at INTEGER,
@@ -51,7 +52,7 @@ CREATE TABLE IF NOT EXISTS scores (
   mint TEXT NOT NULL,
   symbol TEXT,
   score INTEGER NOT NULL,
-  flow INTEGER, turnover INTEGER, move INTEGER, spread INTEGER, window INTEGER,
+  flow INTEGER, turnover INTEGER, move INTEGER, spread INTEGER, window INTEGER, trend INTEGER,
   pass INTEGER NOT NULL,
   weakest TEXT,
   reason TEXT
@@ -108,6 +109,11 @@ export function openDb(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  // Databases made before there was more than one desk.
+  const cols = db.prepare('PRAGMA table_info(nights)').all().map((c) => c.name);
+  if (!cols.includes('desk')) db.exec("ALTER TABLE nights ADD COLUMN desk TEXT NOT NULL DEFAULT 'meme'");
+  const scoreCols = db.prepare('PRAGMA table_info(scores)').all().map((c) => c.name);
+  if (!scoreCols.includes('trend')) db.exec('ALTER TABLE scores ADD COLUMN trend INTEGER');
   return db;
 }
 

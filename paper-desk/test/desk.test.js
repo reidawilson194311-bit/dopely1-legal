@@ -121,7 +121,7 @@ test('a coin goes feed -> scanner -> analyst -> executor -> risk trail -> report
     r.advance(6.5 * 60 * MIN);
     return r.desk.chiefTick();
   })();
-  assert.match(report, /^NIGHT 1 00:00 -> 06:00 \(6h 0m\) · PAPER · holders via geckoterminal\n/);
+  assert.match(report, /^MEME NIGHT 1 00:00 -> 06:00 \(6h 0m\) · PAPER · holders via geckoterminal\n/);
   assert.doesNotMatch(report, /IN PROGRESS/);
   assert.match(report, /trades 1 · 1 green \/ 0 red/);
   assert.match(report, /best \$GLORP · in \$14\.96/);
@@ -130,7 +130,7 @@ test('a coin goes feed -> scanner -> analyst -> executor -> risk trail -> report
   const night = r.db.prepare('SELECT * FROM nights').get();
   assert.ok(night.ended_at);
   assert.equal(night.final_stack, r.desk.cash.call({ db: r.db, night: { id: night.id, startStack: 68 } }));
-  assert.ok(r.sent.some((m) => m.startsWith('NIGHT 1')), 'report goes to Telegram');
+  assert.ok(r.sent.some((m) => m.startsWith('MEME NIGHT 1')), 'report goes to Telegram');
 });
 
 test('the stop loses more than 7% once fees are paid, and four in a row cool the desk down', async () => {
