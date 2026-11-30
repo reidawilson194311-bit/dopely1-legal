@@ -1,0 +1,39 @@
+name: paper desk telegram test
+
+# One button that proves the Telegram secrets work: it sends one message to
+# your bot and does nothing else. Actions -> paper desk telegram test -> Run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: paper-desk
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Checked here so a missing secret fails plainly, and the helper never
+      # prints who has messaged the bot into this public log.
+      - name: Both secrets are set
+        run: |
+          missing=0
+          [ -n "$TELEGRAM_BOT_TOKEN" ] || { echo "TELEGRAM_BOT_TOKEN is not set (check the name, in capitals)"; missing=1; }
+          [ -n "$TELEGRAM_CHAT_ID" ] || { echo "TELEGRAM_CHAT_ID is not set (check the name, in capitals)"; missing=1; }
+          exit $missing
+
+      - name: Send a test message
+        run: npm run --silent telegram
