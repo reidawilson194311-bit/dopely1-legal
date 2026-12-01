@@ -1,0 +1,20 @@
+MEME NIGHT 1 00:11 -> 04:56 (4h 45m) · PAPER · holders via rpc
+pools 6,957 · coins 6,517 · trades 5 · 0 green / 5 red · reds -$31.93 · worst -$14.96 ($NIAN)
+best: no green trade
+fees paid $1.79 (venue + network, both sides) · avg trade -52.00% after fees · exits stop 3, no route 1, unsellable at night end 1
+scanner kills, latest reason per coin: liq < $35K 6,392 · no pair on DexScreener yet 51 · top10 > 20% 15 · freeze auth on 2 · mint not revoked 1 · error (rpc) 1
+analyst: 195 coins scored · 115 passed · weakest part of the rest: turnover 71, move 43
+chain $68.00 -> $36.07
+final $36.07 · 0.53x
+
+TUNING · night 1 · 5 closed trades
+1. scanner turned away the most: 6463 coins. Top reasons: liq < $35K (6392), no pair on DexScreener yet (51)
+2. worst reds: $NIAN -$14.96 (score 85, weakest window, exit no route, -100%) · $BULLISH -$10.17 (score 77, weakest spread, exit unsellable at night end, -100%) · $FROST -$4.94 (score 92, weakest window, exit stop, -43.4%)
+3. actual closed P&L -$31.93. Same night, one setting changed (estimates):
+   STOP_PCT -8            -$31.93  +$0.00  (trades with no ticks or no sale kept as they were)
+   STOP_PCT -6            -$31.93  +$0.00  (trades with no ticks or no sale kept as they were)
+   TRAIL_PCT 10           -$31.93  +$0.00  (trades with no ticks or no sale kept as they were)
+   TRAIL_PCT 14           -$31.93  +$0.00  (trades with no ticks or no sale kept as they were)
+   ANALYST_PASS 76        -$31.93  +$0.00  (skips 0 trades)
+4. none of these changes would have helped last night.
+5. nothing applied. Settings stay frozen during the test: changing them after each night is how backtests fool people. A change has to pass the research desk first.

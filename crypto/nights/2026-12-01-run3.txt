@@ -1,0 +1,20 @@
+CRYPTO NIGHT 1 00:11 -> 04:56 (4h 45m) · PAPER
+symbols 12 · trades 2 · 0 green / 2 red · reds -$0.26 · worst -$0.23 (BTC-USD)
+best: no green trade
+fees paid $0.36 (taker fee, both sides) · avg trade -0.85% after fees · exits time 1, night end 1
+scanner kills, latest reason per symbol: none
+analyst: 12 symbols scored · 12 passed · weakest part of the rest: flow 7, move 4
+chain $68.00 -> $67.74
+final $67.74 · 1.00x
+
+TUNING · night 1 · 2 closed trades
+1. analyst turned away the most: 12 coins. Top reasons: score below pass (12)
+2. worst reds: $BTC-USD -$0.23 (score 80, weakest turnover, exit night end, -1.5%) · $BTC-USD -$0.03 (score 80, weakest turnover, exit time, -0.2%)
+3. actual closed P&L -$0.26. Same night, one setting changed (estimates):
+   STOP_PCT -2             -$0.26  +$0.00
+   STOP_PCT -1             -$0.26  +$0.00
+   TRAIL_PCT 0.75          -$0.26  +$0.00
+   TRAIL_PCT 1.25          -$0.26  +$0.00
+   ANALYST_PASS 76         -$0.26  +$0.00  (skips 0 trades)
+4. none of these changes would have helped last night.
+5. nothing applied. Settings stay frozen during the test: changing them after each night is how backtests fool people. A change has to pass the research desk first.
