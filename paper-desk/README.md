@@ -41,15 +41,16 @@ So, in order:
    - Everything else needs a PASS first.
 3. **Real money** would need a PASS *and* a paper track record. Nothing here can
    trade real money.
-4. **Controls:** the original article desks (memecoins, intraday crypto) run
-   until 14 December 2026, to check that paper results match the backtest, then
-   stop. The intraday stocks desk is retired.
+4. **Controls:** the intraday crypto desk runs until 14 December 2026, to check
+   that paper results match the backtest, then stops. The memecoin desk was
+   retired on 1 December after three losing nights, and the intraday stocks
+   desk before it.
 
 | Desk | Status | What it does | Runs |
 |---|---|---|---|
 | evidence (`trend/`) | **Evidence-backed, primary** | The blend: diversified trend following (long and short, 10% volatility target), cross-asset momentum and SPY at equal risk, across 23 ETFs (stocks, bonds, commodities, currencies), on the Alpaca **paper** account | Checked Mondays about 7:20am Pacific; rebalances on the first Monday of each month |
 | research | **Primary** | Tests every idea on history; the leaderboard is sorted by evidence | Saturdays 10:17am Pacific |
-| `meme` | Control, ends 14 Dec | New Solana memecoins, real Jupiter quotes plus the article's fees (~7% round trip) | Overnight |
+| `meme` | Retired 1 Dec | New Solana memecoins, real Jupiter quotes plus the article's fees (~7% round trip). Three nights, all losses ($204 in, $140.30 out), most of it to coins that couldn't be sold | Manual only |
 | `crypto` | Control, ends 14 Dec | BTC, ETH, SOL and others at the live bid/ask with a 0.6% taker fee (~1.3% round trip) | Overnight |
 | `stocks` | Retired | Intraday most-active US stocks | Manual only |
 
@@ -354,11 +355,11 @@ year.
   already done.
 - **Research, Saturdays** (`.github/workflows/paper-desk-research.yml`): 10:17am
   Pacific.
-- **Controls, overnight until 14 December** (`.github/workflows/paper-desk.yml`):
-  memecoins and crypto together. Starts at 11:03pm, watches for 40 minutes,
-  takes entries from 11:45pm to 4:30am, and reports around 4:40am. After
-  `CONTROL_END` in the workflow, the schedule skips them; a manual run still
-  works.
+- **Control, overnight until 14 December** (`.github/workflows/paper-desk.yml`):
+  the crypto desk. Starts at 11:03pm, watches for 40 minutes, takes entries
+  from 11:45pm to 4:30am, and reports around 4:40am. After `CONTROL_END` in the
+  workflow, the schedule skips it; a manual run still works. The memecoin desk
+  no longer runs; `npm run desk -- --desks meme` still runs it by hand.
 - **Stocks, retired** (`.github/workflows/paper-desk-stocks.yml`): manual only.
 
 - **Results:** the `paper-desk-results` branch. Its README links the evidence
@@ -366,11 +367,11 @@ year.
 - **Run one now:** Actions → paper desk trend (or research) → Run workflow.
 - **Check the connections:** Actions → paper desk connection test → Run
   workflow. In about a minute it sends one Telegram message and checks every
-  desk's data sources: the exact holder check if `SOLANA_RPC_URL` is set,
-  Coinbase, and the Alpaca paper account once its keys are added.
+  desk's data sources: the memecoin sources (retired desk), Coinbase, and the
+  Alpaca paper account once its keys are added.
 - **Secrets** (Settings → Secrets and variables → Actions): `TELEGRAM_BOT_TOKEN`
-  and `TELEGRAM_CHAT_ID` for phone alerts, `SOLANA_RPC_URL` for exact holder
-  checks, `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` for the evidence
+  and `TELEGRAM_CHAT_ID` for phone alerts, `SOLANA_RPC_URL` for the retired
+  memecoin desk's holder checks (no longer needed), `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` for the evidence
   desk and the ETF research.
 - **Stop a desk:** Actions → its workflow → ⋯ → Disable workflow.
 

@@ -166,7 +166,7 @@ export function nightSummary(db, nightId) {
   };
 }
 
-export const DESK_TITLES = { meme: 'Memecoin desk (Solana)', crypto: 'Crypto desk (majors on Coinbase data)', stocks: 'Stocks desk (Alpaca paper account)' };
+export const DESK_TITLES = { meme: 'Memecoin desk (Solana), retired', crypto: 'Crypto desk (majors on Coinbase data)', stocks: 'Stocks desk (Alpaca paper account), retired' };
 const sessionWord = (desk) => (desk === 'stocks' ? 'day' : 'night');
 const fmtPct = (v) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
 
