@@ -1,14 +1,15 @@
 name: paper desk
 
 # Paper trading only: no wallet and nothing that can move money. Each run is
-# one fresh night for two desks in one process: the memecoin desk (new Solana
-# pools) and the crypto desk (major coins on Coinbase data). Both trade on
-# paper at real quotes with fees, write their reports to the run summary, and
-# commit them to the paper-desk-results branch. The stocks desk has its own
-# workflow, because it follows US market hours.
+# one fresh night for the crypto desk (major coins on Coinbase data), trading on
+# paper at the live bid and ask with fees. It writes its report to the run
+# summary and commits it to the paper-desk-results branch.
+#
+# The memecoin desk was retired on 1 December 2026: three nights, every one a
+# loss, most of it to coins that could not be sold. Its results stay on the
+# results branch, and `run --desks meme` still works by hand.
 #
 # Optional repository secrets:
-#   SOLANA_RPC_URL                       exact holder checks (Helius free plan works)
 #   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID alerts and the report on your phone
 
 on:
@@ -49,7 +50,6 @@ jobs:
       # long enough to check that paper results match what the backtest
       # predicted, then the schedule stops running them (a manual run still works).
       CONTROL_END: '2026-12-14'
-      SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
@@ -74,23 +74,21 @@ jobs:
 
       - name: Check every data source answers
         if: steps.gate.outputs.go == 'yes'
-        run: |
-          npm run check -- --trending --n 10 || true
-          npm run check -- --desk crypto || true
+        run: npm run check -- --desk crypto || true
 
-      - name: Run one night on paper, memecoins and crypto together
+      - name: Run one night on paper, crypto desk
         if: steps.gate.outputs.go == 'yes'
         # Leaves time for the report steps even if the night overruns.
         timeout-minutes: 345
         env:
           HOURS: ${{ inputs.hours || '4.75' }}
           WARMUP: ${{ inputs.warmup || '40' }}
-        run: node --disable-warning=ExperimentalWarning src/cli.js run --desks meme,crypto --hours "$HOURS" --warmup "$WARMUP" --grace 10
+        run: node --disable-warning=ExperimentalWarning src/cli.js run --desks crypto --hours "$HOURS" --warmup "$WARMUP" --grace 10
 
       - name: Report
         if: always() && steps.gate.outputs.go == 'yes'
         run: |
-          for desk in meme crypto; do
+          for desk in crypto; do
             {
               echo '```'
               node --disable-warning=ExperimentalWarning src/cli.js report --desk "$desk"
@@ -103,7 +101,7 @@ jobs:
       - name: Save the reports to the paper-desk-results branch
         if: always() && steps.gate.outputs.go == 'yes'
         env:
-          DESKS: meme,crypto
+          DESKS: crypto
           RUN_LABEL: run${{ github.run_number }}
         run: bash ci/save-results.sh
 
