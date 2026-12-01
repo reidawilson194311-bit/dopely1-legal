@@ -15,6 +15,7 @@ import { tune } from './tune.js';
 import { telegram } from './telegram.js';
 import { runResearch, researchReport, researchPage } from './research/run.js';
 import { rebalanceTrend, trendMessage, trendPage, trendPerformance } from './trend/rebalance.js';
+import { buildDashboard } from './dashboard.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ROOT } from './settings.js';
 
@@ -44,6 +45,8 @@ async function main() {
       return research();
     case 'trend-rebalance':
       return trendRebalance();
+    case 'dashboard-data':
+      return dashboardData();
     case 'trend-page':
       return console.log(trendPage(readTrend(args[1])));
     case 'research-page':
@@ -82,6 +85,7 @@ async function main() {
   npm run telegram              find your chat id and send a test message
   node src/cli.js trend-rebalance [--dry-run] [--force] [--history DIR] [--out DIR]   the evidence desk's monthly paper rebalance (PAPER_DESIGN)
   node src/cli.js trend-page DIR   the evidence desk's page from a folder of rebalance files
+  node src/cli.js dashboard-data RESULTS [--out FILE]   the command center's data from a results-branch checkout
   npm run research              backtest every written-down strategy and put it through the Validator
                   [--quick]     a few coins and a month of 5-minute bars, to try it out
                   [--out DIR]   write report.txt and result.json there`);
@@ -369,6 +373,16 @@ async function research() {
     lines.push(passed.length ? 'Passes can move to paper trading.' : 'Nothing passed: no edge that survives costs, unseen data and the number of ideas tried.');
     await telegram({ token: e.telegramToken, chatId: e.telegramChatId }).send(lines.join('\n')).catch((err) => console.log(`telegram: ${err.message}`));
   }
+}
+
+/** The command center's data, one JSON file with a section per panel, from a checkout of the results branch. */
+function dashboardData() {
+  const root = args[1];
+  if (!root || !existsSync(root)) throw new Error('usage: dashboard-data RESULTS_DIR [--out FILE]');
+  const json = JSON.stringify(buildDashboard(root));
+  const out = flag('out');
+  if (out && out !== true) writeFileSync(out, json);
+  else console.log(json);
 }
 
 /** All saved rebalances in a folder, oldest first. */

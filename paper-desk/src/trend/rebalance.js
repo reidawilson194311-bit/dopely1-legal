@@ -130,9 +130,26 @@ export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun
     if (!b) throw new Error(`the blend needs more than ${BLEND_START} trading days of history; Alpaca gave ${panel.dates.length}`);
     weights = b.weights;
     const [trend, momentum, spy] = b.sleeveWeights;
-    sleeves = { trend, momentum, spy, momentumPicks: Object.keys(b.sleeves[1]), trendGross: Object.values(b.sleeves[0]).reduce((a, x) => a + Math.abs(x), 0) };
+    const round = (o) => Object.fromEntries(Object.entries(o).map(([s, x]) => [s, Math.round(x * 1e5) / 1e5]));
+    sleeves = {
+      trend, momentum, spy,
+      momentumPicks: Object.keys(b.sleeves[1]),
+      trendGross: Object.values(b.sleeves[0]).reduce((a, x) => a + Math.abs(x), 0),
+      // Each sleeve's own book, before the sleeve weights: what the command center's ring shows per fund.
+      books: { trend: round(b.sleeves[0]), momentum: round(b.sleeves[1]), spy: round(b.sleeves[2]) },
+    };
   } else {
     weights = trendTargets(panel, ind, t, { longShort: true, targetVol: R.TREND_TARGET_VOL, periodsPerYear: 252, noShort });
+  }
+  // What each fund's signal saw: 1-, 3- and 12-month returns and 60-day volatility, as of the last close.
+  const signals = {};
+  for (const s of panel.symbols) {
+    const r = (n) => {
+      const x = ind.ret(s, n, t);
+      return x == null ? null : Math.round(x * 1e4) / 1e4;
+    };
+    const v = ind.vol(s, 60, t, 252);
+    signals[s] = { r1m: r(21), r3m: r(63), r12m: r(252), vol: v == null ? null : Math.round(v * 1e4) / 1e4 };
   }
 
   const account = await acct.account();
@@ -195,6 +212,7 @@ export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun
     asOf: panel.dates[t],
     dryRun,
     sleeves,
+    signals,
     equity,
     capital,
     weights,

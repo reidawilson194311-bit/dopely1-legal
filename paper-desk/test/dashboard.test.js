@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildDashboard, nextFirstMonday, FUNDS } from '../src/dashboard.js';
+
+function fakeResults() {
+  const root = mkdtempSync(join(tmpdir(), 'cc-'));
+  const put = (path, obj) => {
+    mkdirSync(join(root, path, '..'), { recursive: true });
+    writeFileSync(join(root, path), JSON.stringify(obj));
+  };
+  const days = Array.from({ length: 140 }, (_, i) => new Date(Date.UTC(2026, 5, 1) + i * 86_400_000).toISOString().slice(0, 10));
+  put('trend/rebalances/2026-11-30.json', {
+    design: 'blend',
+    at: '2026-11-30T15:41:37.294Z',
+    asOf: '2026-11-27',
+    dryRun: false,
+    sleeves: { trend: 0.7, momentum: 0.15, spy: 0.15, momentumPicks: ['USO', 'DBC', 'EWJ'], books: { trend: { TIP: -0.25, SPY: -0.05 }, momentum: { USO: 1 / 3, DBC: 1 / 3, EWJ: 1 / 3 }, spy: { SPY: 1 } } },
+    signals: { TIP: { r1m: -0.01, r3m: -0.02, r12m: -0.03, vol: 0.05 } },
+    equity: 100000,
+    capital: 100000,
+    weights: { SPY: 0.115, TIP: -0.175, USO: 0.05, DBC: 0.05, EWJ: 0.05 },
+    gross: 0.44,
+    targetQty: { SPY: 15, TIP: -165, USO: 40, DBC: 160, EWJ: 60 },
+    orders: [
+      { symbol: 'TIP', qty: 165, side: 'sell', why: 'open short', status: 'accepted' },
+      { symbol: 'SPY', qty: 15, side: 'buy', why: 'open long', status: 'failed: HTTP 403' },
+    ],
+    history: [{ d: '2026-11-27', equity: 0 }, { d: '2026-11-30', equity: 100000 }],
+    spy: days.map((d, i) => ({ d, c: 500 + i })),
+    ief: days.map((d) => ({ d, c: 95 })),
+  });
+  put('trend/rebalances/2026-11-23.json', { dryRun: true, at: '2026-11-23T15:00:00Z', weights: {}, gross: 0 });
+  put('meme/nights/2026-11-30-run2.json', {
+    date: '2026-11-30', from: '01:32', to: '06:17', tz: 'PST', desk: 'meme', finished: true, start: 68, final: 37.94, trades: 1, green: 0, red: 1, fees: 1.04,
+    tradeLog: [{ symbol: 'Cupsey', score: 77, openedAt: '2026-11-30T09:37:57Z', closedAt: '2026-11-30T09:37:58Z', ticket: 14.96, pnl: -14.96, pnlPct: -100, rule: 'stop', status: 'closed' }],
+  });
+  put('crypto/nights/2026-12-01-run3.json', { date: '2026-11-30', from: '23:45', to: '04:30', tz: 'PST', finished: true, start: 68, final: 69, trades: 2, green: 1, red: 1, fees: 0.4 });
+  put('research/runs/2026-11-30T0604.json', {
+    ranAt: '2026-11-30T06:04:25Z',
+    trials: 96,
+    families: [
+      { family: 'blend:trend+momentum+hold', title: 'Blend', universe: 'multi-asset', evidence: { tier: 'strong' }, verdict: 'FAIL', gates: [{ gate: 'a', pass: true }, { gate: 'luck', pass: false }], oos: { cagr: 0.04, sharpe: 0.54, maxDrawdown: -0.19 }, benchName: '60/40', benchmark: { cagr: 0.087, sharpe: 0.8 }, vsBenchmark: { label: 'NO EDGE' } },
+      { family: 'mean-reversion', universe: 'crypto', evidence: { tier: 'weak' }, verdict: 'FAIL', gates: [{ gate: 'a', pass: false }, { gate: 'luck', pass: false }], oos: { cagr: -0.1, sharpe: -0.3 } },
+    ],
+    liveDeskRules: { total: -0.972 },
+  });
+  return root;
+}
+
+test('command center data: the book, the ring of 23 funds, research, controls and the log', () => {
+  const d = buildDashboard(fakeResults(), { now: Date.parse('2026-12-01T00:00:00Z') });
+  const s = d.summary[0];
+  assert.equal(s.design, 'blend');
+  assert.equal(s.nextRebalance, '2026-12-07');
+  assert.equal(s.longs, 4);
+  assert.equal(s.shorts, 1);
+  assert.equal(s.flat, 18);
+  assert.ok(Math.abs(s.net - 0.09) < 1e-9);
+  assert.equal(s.ordersFailed, 1);
+  assert.equal(s.bestPassed, 1);
+  assert.equal(s.memeOut, 37.94);
+  assert.equal(s.cryptoNights, 1);
+  assert.equal(s.momentumPicks, 'USO, DBC, EWJ');
+
+  assert.equal(d.positions.length, Object.keys(FUNDS).length, 'every fund, flat ones too');
+  const tip = d.positions.find((p) => p.symbol === 'TIP');
+  assert.deepEqual([tip.side, tip.dollars, tip.trend, tip.r12m], ['short', -17500, -0.25, -0.03]);
+  assert.equal(d.positions.find((p) => p.symbol === 'FXE').side, 'flat');
+
+  assert.deepEqual(d.research.map((r) => [r.rank, r.passed, r.gates, r.universe]), [[1, 1, 2, 'Multi-asset ETFs'], [2, 0, 2, 'Crypto majors']]);
+  assert.equal(d.research[1].title, 'Mean reversion: RSI(2) dips');
+  assert.ok(d.log.some((x) => x.kind === 'ORDER' && x.text === 'sell 165 TIP · open short'));
+  assert.equal(d.research[0].failedOn, 'luck');
+
+  // A night past midnight ends the next morning; the log is newest first.
+  const ends = d.log.filter((x) => x.kind === 'NIGHT').map((x) => x.at);
+  assert.deepEqual(ends, ['2026-12-01T12:30:00.000Z', '2026-11-30T14:17:00.000Z']);
+  assert.ok(d.log.every((x, i) => i === 0 || d.log[i - 1].at >= x.at));
+  assert.ok(d.log.some((x) => x.kind === 'STOP' && x.pnl === -14.96 && x.desk === 'MEME'));
+  assert.ok(d.log.some((x) => x.kind === 'FAIL' && x.symbol === 'SPY'));
+  assert.ok(d.log.some((x) => x.kind === 'RESEARCH' && /0 of 2 passed every gate · best: Blend, 1 of 2/.test(x.text)));
+  assert.ok(!d.log.some((x) => x.at.startsWith('2026-11-23')), 'dry runs are not rebalances');
+
+  assert.equal(d.markets.length, 130);
+  assert.equal(d.markets[0].spy, 100);
+  assert.equal(d.markets[0].sixtyForty, 100);
+  assert.ok(d.markets.at(-1).spy > 100 && d.markets.at(-1).sixtyForty > 100 && d.markets.at(-1).sixtyForty < d.markets.at(-1).spy);
+});
+
+test('next rebalance is the first Monday of the following month', () => {
+  assert.equal(nextFirstMonday('2026-11-30'), '2026-12-07');
+  assert.equal(nextFirstMonday('2026-12-07'), '2027-01-04');
+  assert.equal(nextFirstMonday('2027-02-01'), '2027-03-01');
+});
+
+test('an empty results branch still builds', () => {
+  const d = buildDashboard(mkdtempSync(join(tmpdir(), 'cc-empty-')));
+  assert.equal(d.summary[0].design, null);
+  assert.equal(d.positions.length, 23);
+  assert.deepEqual([d.log.length, d.research.length, d.markets.length], [0, 0, 0]);
+});

@@ -288,6 +288,9 @@ test('a finished night becomes one results row, and only finished nights are tot
   assert.equal(night.green, 1);
   assert.equal(night.final, r.db.prepare('SELECT final_stack FROM nights WHERE id = 1').get().final_stack);
   assert.ok(night.final > 68);
+  assert.equal(night.tradeLog.length, 1);
+  assert.equal(night.tradeLog[0].status, 'closed');
+  assert.ok(night.tradeLog[0].pnl > 0 && night.tradeLog[0].closedAt > night.tradeLog[0].openedAt);
 
   const page = resultsPage([
     { file: 'a', ...night },
