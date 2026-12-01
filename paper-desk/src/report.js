@@ -148,6 +148,21 @@ export function nightSummary(db, nightId) {
     pools: one('SELECT COUNT(*) AS c FROM pools WHERE night_id = ?').c,
     scored: one('SELECT COUNT(DISTINCT mint) AS c FROM scores WHERE night_id = ?').c,
     sourceOutages: one("SELECT COUNT(*) AS c FROM events WHERE night_id = ? AND kind = 'source' AND msg LIKE '%(3 in a row)%'").c,
+    // Each trade, for the command center's decision log.
+    tradeLog: db
+      .prepare('SELECT symbol, score, opened_at, closed_at, ticket_usd, pnl_usd, pnl_pct, rule, status FROM trades WHERE night_id = ? ORDER BY opened_at')
+      .all(nightId)
+      .map((x) => ({
+        symbol: x.symbol,
+        score: x.score,
+        openedAt: new Date(x.opened_at).toISOString(),
+        closedAt: x.closed_at ? new Date(x.closed_at).toISOString() : null,
+        ticket: x.ticket_usd,
+        pnl: x.pnl_usd,
+        pnlPct: x.pnl_pct,
+        rule: x.rule,
+        status: x.status,
+      })),
   };
 }
 

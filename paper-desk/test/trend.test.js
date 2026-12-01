@@ -117,6 +117,9 @@ test('blend design: three sleeves netted into one paper book, tagged [BLEND]', a
     const s = r.sleeves;
     assert.ok(Math.abs(s.trend + s.momentum + s.spy - 1) < 1e-9);
     assert.equal(s.momentumPicks.length, 3);
+    assert.equal(Object.keys(s.books.momentum).length, 3);
+    assert.equal(s.books.spy.SPY, 1);
+    assert.ok(r.signals.TLT.r12m < 0 && r.signals.SPY.r12m > 0 && r.signals.GLD.vol > r.signals.SPY.vol);
     assert.ok(!s.momentumPicks.includes('TLT'), 'the falling fund is not a momentum pick');
     assert.ok(r.weights.SPY > 0 && r.weights.TLT < 0);
     assert.ok(r.gross <= 1 + 1e-9);
