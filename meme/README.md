@@ -1,4 +1,4 @@
-# Memecoin desk (Solana): results
+# Memecoin desk (Solana), retired: results
 
 Paper trading only: no wallet and no real money. Every night starts fresh at the same stack.
 Each night has its full report and tuning notes in `nights/`.
