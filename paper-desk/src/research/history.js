@@ -48,12 +48,32 @@ export function coinbaseHistory({ base = 'https://api.exchange.coinbase.com', ga
     return [...rows.values()].filter((b) => b.t + granularitySec * 1000 <= Date.now()).sort((a, b) => a.t - b.t);
   };
   return {
-    daily: async (symbol, fromMs, toMs = Date.now()) =>
-      (await candles(symbol, 86_400, fromMs, toMs)).map((b) => ({ ...b, d: iso(b.t).slice(0, 10) })),
+    /**
+     * Daily bars. Coinbase sometimes answers a page with fewer candles than it
+     * has, which leaves silent holes; a history with missing days is fetched
+     * once more, and the bars carry how many days are still missing.
+     */
+    daily: async (symbol, fromMs, toMs = Date.now()) => {
+      const fetchOnce = async () => (await candles(symbol, 86_400, fromMs, toMs)).map((b) => ({ ...b, d: iso(b.t).slice(0, 10) }));
+      let bars = await fetchOnce();
+      if (missingDays(bars) > 0) {
+        const again = await fetchOnce();
+        if (missingDays(again) < missingDays(bars)) bars = again;
+      }
+      bars.missing = missingDays(bars);
+      return bars;
+    },
     /** 5-minute bars, stamped at their END like the live desk's. */
     fiveMinute: async (symbol, fromMs, toMs = Date.now()) =>
       (await candles(symbol, 300, fromMs, toMs)).map((b) => ({ ...b, t: b.t + 300_000, d: iso(b.t).slice(0, 10) })),
   };
+}
+
+/** Calendar days missing between a symbol's first and last daily bar (crypto trades every day). */
+export function missingDays(bars) {
+  let n = 0;
+  for (let i = 1; i < bars.length; i++) n += Math.max(0, Math.round((Date.parse(bars[i].d) - Date.parse(bars[i - 1].d)) / DAY) - 1);
+  return n;
 }
 
 /**

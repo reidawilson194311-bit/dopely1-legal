@@ -33,9 +33,12 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
   } catch (err) {
     log(`Fear and Greed index unavailable (${err.message}); its test is skipped`);
   }
+  const cryptoMissing = [...cryptoBars].filter(([, b]) => b.missing > 0).map(([s, b]) => `${s} ${b.missing}`);
+  if (cryptoMissing.length) log(`crypto history still has missing days after a retry: ${cryptoMissing.join(', ')}`);
   universes.push({
     universe: 'crypto',
     label: 'crypto majors (Coinbase)',
+    missing: cryptoMissing,
     regime: { symbol: R.CRYPTO_BENCHMARK, fearGreed },
     panel: makePanel(cryptoBars),
     periodsPerYear: 365,
@@ -245,7 +248,7 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
     quick,
     trials,
     etfFeed,
-    universes: universes.map((u) => ({ universe: u.universe, label: u.label, from: u.panel.dates[0], to: u.panel.dates.at(-1), days: u.panel.dates.length, symbols: u.panel.symbols?.length ?? null })),
+    universes: universes.map((u) => ({ universe: u.universe, label: u.label, from: u.panel.dates[0], to: u.panel.dates.at(-1), days: u.panel.dates.length, symbols: u.panel.symbols?.length ?? null, missing: u.missing || [] })),
     families,
     liveDeskRules: intraday,
     gates: R.GATES,
@@ -276,7 +279,7 @@ export function researchReport(res) {
     `RESEARCH ${res.ranAt.slice(0, 10)} · ${res.trials} variants tried · ${passed.length} of ${res.families.length} passed every gate${res.quick ? ' · QUICK RUN (short history, not a verdict)' : ''}`,
     'Listed strongest outside evidence first. Evidence-backed designs are paper-traded even before they pass; real money needs a PASS.',
     `against just holding: ${count('VALIDATED')} validated, ${count('TRADE-OFF')} trade-off, ${count('NO EDGE')} no edge`,
-    ...res.universes.map((u) => `  ${u.label}: ${u.from} to ${u.to}, ${u.days} days${u.symbols ? `, ${u.symbols} symbols` : ''}`),
+    ...res.universes.map((u) => `  ${u.label}: ${u.from} to ${u.to}, ${u.days} days${u.symbols ? `, ${u.symbols} symbols` : ''}${u.missing?.length ? `; MISSING DAYS (results less reliable): ${u.missing.join(', ')}` : ''}`),
     '',
   ];
   if (res.liveDeskRules) {

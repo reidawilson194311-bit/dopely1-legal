@@ -313,3 +313,31 @@ test('red mode: the breakout rule takes no new coin while the market is down, an
   assert.ok(held.ALT > 0);
   assert.equal(dailyVariants({ universe: 'x', periodsPerYear: 365, targetVol: 0.5, regime: { symbol: 'BTC' } }).filter((v) => v.family === 'trend-breakout-regime').length, 2, 'no Fear and Greed data, no Fear and Greed test');
 });
+
+test('a crypto history with a hole is fetched again, and what stays missing is counted', async () => {
+  const { coinbaseHistory, missingDays } = await import('../src/research/history.js');
+  const real = globalThis.fetch;
+  let calls = 0;
+  const start = Date.parse('2026-01-01T00:00:00Z');
+  globalThis.fetch = async (url) => {
+    calls++;
+    const u = new URL(url);
+    const from = Date.parse(u.searchParams.get('start'));
+    const to = Date.parse(u.searchParams.get('end'));
+    const rows = [];
+    for (let t = from; t < to; t += 86_400_000) {
+      // The first full fetch drops 3 days in the middle of a page; the retry is complete.
+      if (calls === 1 && t >= start + 10 * 86_400_000 && t < start + 13 * 86_400_000) continue;
+      rows.push([t / 1000, 1, 2, 1, 1.5, 100]);
+    }
+    return new Response(JSON.stringify(rows.reverse()), { status: 200 });
+  };
+  try {
+    const bars = await coinbaseHistory({ gapMs: 0 }).daily('BTC-USD', start, start + 40 * 86_400_000);
+    assert.equal(calls, 2, 'fetched once more');
+    assert.equal(bars.missing, 0);
+    assert.equal(missingDays([{ d: '2026-01-01' }, { d: '2026-01-04' }, { d: '2026-01-05' }]), 2);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
