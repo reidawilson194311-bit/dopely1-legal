@@ -83,6 +83,32 @@ Once a day after the 00:00 UTC close (`.github/workflows/paper-desk-crypto-trend
    latest day is the desk's state, so a second run for the same close does
    nothing. Telegram gets a `[CRYPTO TREND]` line.
 
+## What we took from the 20-page Grok Bot desk post
+
+[This post](https://x.com/savipww/status/2127714754101756339) claims $64 to
+$6,281.81 in one night with a memecoin and leveraged-futures bot run through a
+referral link. The claim can't be checked, and most of it is what this
+repository already tested and dropped: new-memecoin sniping, copying
+leaderboard wallets (who are chosen after they won), and short-term leveraged
+futures. Its own replay of its futures trend rule lost 6R in 9 trades. What
+was worth keeping:
+
+- **"Red mode": trade less when the market bleeds.** Added as a research test,
+  not a live change: the crypto trend desk's breakout rule with no new entries
+  while BTC (or SPY) is under its 50- or 200-day average, or the Fear and
+  Greed index is at 20 or below (`trend-breakout-regime`). Cooper, Gutierrez
+  & Hameed (2004) found momentum pays after up markets, not after down ones.
+  The live desk changes only if it passes.
+- **A weekly scorecard per strategy** (trades, win rate, average win and
+  loss, biggest loss, fees, net, last 7 days): the command center's Scorecard
+  tab.
+- **Funding and sentiment as information:** the terminal shows the Crypto
+  Fear and Greed index and Hyperliquid's funding, open interest and volume for
+  six coins. High positive funding means crowded longs. Neither is traded.
+- **Rules we already follow:** paper first; settings frozen and changed only
+  with evidence; every number with its source and time; no seed phrase or
+  private key anywhere (this repository never holds one).
+
 ## The command center's terminal
 
 The command center has a Terminal view after the Bloomberg-style screen in

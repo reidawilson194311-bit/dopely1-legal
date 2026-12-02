@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildDashboard, nextFirstMonday, FUNDS } from '../src/dashboard.js';
+import { buildDashboard, nextFirstMonday, FUNDS, roundTrips } from '../src/dashboard.js';
 
 function fakeResults() {
   const root = mkdtempSync(join(tmpdir(), 'cc-'));
@@ -131,8 +131,31 @@ test('command center data: the crypto trend desk and the terminal snapshot', () 
   assert.ok(d.log.some((x) => x.desk === 'CTREND' && x.kind === 'DAY' && /BTC 20%/.test(x.text)));
   assert.equal(d.tquotes.length, 1);
   assert.equal(d.tnews[0].rank, 1);
-  assert.deepEqual(d.tmeta, [{ at: '2026-12-02T17:40:00Z', quotes: 1, headlines: 1, errors: '^BSESN: HTTP 404' }]);
+  assert.deepEqual(d.tmeta, [{ at: '2026-12-02T17:40:00Z', quotes: 1, headlines: 1, fearGreed: null, fearGreedLabel: null, fearGreedWeekAgo: null, errors: '^BSESN: HTTP 404' }]);
   // Without a snapshot the terminal sections are empty, not missing.
   const bare = buildDashboard(fakeResults());
   assert.deepEqual([bare.tquotes.length, bare.tnews.length, bare.tmeta[0].at, bare.crypto.length], [0, 0, null, 0]);
+});
+
+test('scorecard: one row per desk, with win rate, average win and loss, fees and the last 7 days', () => {
+  const root = fakeResults();
+  mkdirSync(join(root, 'crypto-trend', 'days'), { recursive: true });
+  const day = (asOf, at, equity, trades) => ({ desk: 'crypto-trend', asOf, at, dryRun: false, start: { asOf: '2026-11-20', equity: 10000, btc: 60000 }, equity, cash: 0, sinceStart: equity / 10000 - 1, btcSinceStart: 0, positions: [], trades, signals: {} });
+  writeFileSync(join(root, 'crypto-trend', 'days', '2026-11-20.json'), JSON.stringify(day('2026-11-20', '2026-11-21T07:05:00Z', 9980, [{ symbol: 'BTC-USD', side: 'buy', qty: 0.05, usd: 3000, fee: 18 }])));
+  writeFileSync(join(root, 'crypto-trend', 'days', '2026-11-30.json'), JSON.stringify(day('2026-11-30', '2026-12-01T07:05:00Z', 10100, [{ symbol: 'BTC-USD', side: 'sell', qty: 0.05, usd: 3200, fee: 19.2 }])));
+  const d = buildDashboard(root, { now: Date.parse('2026-12-02T00:00:00Z') });
+  const rows = Object.fromEntries(d.scorecard.map((r) => [r.desk, r]));
+  const ct = rows['Crypto trend'];
+  assert.equal(ct.trades, 2);
+  assert.equal(ct.closed, 1);
+  assert.equal(ct.winRate, 1);
+  assert.equal(ct.avgWin, 180.8); // 3200 - 19.2 - 3000
+  assert.equal(ct.fees, 37.2);
+  assert.equal(ct.net, 100);
+  assert.equal(ct.net7d, 120, 'from 9,980 a week ago to 10,100');
+  const meme = rows.Memecoins;
+  assert.deepEqual([meme.status, meme.closed, meme.winRate, meme.avgLoss, meme.biggestLoss, meme.net], ['retired', 1, 0, -14.96, -14.96, -30.06]);
+  assert.equal(rows['Crypto control (5-minute)'].net, 1);
+  assert.ok(rows['Evidence desk · blend']);
+  assert.deepEqual(roundTrips([{ symbol: 'X', side: 'buy', qty: 2, usd: 100 }, { symbol: 'X', side: 'sell', qty: 1, usd: 60, fee: 1 }, { symbol: 'X', side: 'sell', qty: 1, usd: 40, fee: 1 }]).map((x) => x.pnl), [9, -11]);
 });

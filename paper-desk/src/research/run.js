@@ -1,4 +1,4 @@
-import { coinbaseHistory, alpacaHistory, makePanel } from './history.js';
+import { coinbaseHistory, alpacaHistory, makePanel, fearGreedHistory } from './history.js';
 import { runDaily, benchmark, holdOne, fixedMix } from './backtest.js';
 import { sleeveReturns, blendStrategy } from './blend.js';
 import { dailyVariants, publishedVariants, multiAssetVariants, EVIDENCE, TIER_ORDER } from './strategies.js';
@@ -25,9 +25,18 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
   for (const s of quick ? R.CRYPTO_SYMBOLS.slice(0, 3) : R.CRYPTO_SYMBOLS) {
     cryptoBars.set(s, await cb.daily(s, Date.parse(R.CRYPTO_START)));
   }
+  // The Fear and Greed index, for the "red mode" test; the research goes on without it.
+  let fearGreed = null;
+  try {
+    fearGreed = await fearGreedHistory();
+    log(`Fear and Greed index: ${fearGreed.size} days`);
+  } catch (err) {
+    log(`Fear and Greed index unavailable (${err.message}); its test is skipped`);
+  }
   universes.push({
     universe: 'crypto',
     label: 'crypto majors (Coinbase)',
+    regime: { symbol: R.CRYPTO_BENCHMARK, fearGreed },
     panel: makePanel(cryptoBars),
     periodsPerYear: 365,
     costRate: R.CRYPTO_COST_RATE,
@@ -93,7 +102,7 @@ export async function runResearch({ settings: R, liveCrypto, e, log = console.lo
       u.universe === 'multi-asset'
         ? multiAssetVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear, noShort: R.NO_SHORT || [] })
         : [
-            ...dailyVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear, targetVol: u.targetVol }),
+            ...dailyVariants({ universe: u.universe, periodsPerYear: u.periodsPerYear, targetVol: u.targetVol, regime: u.regime || (u.benchSymbol ? { symbol: u.benchSymbol } : null) }),
             ...publishedVariants({ universe: u.universe, symbols: u.panel.symbols }),
           ];
     const opts = (k) => ({ costRate: u.costRate * k, borrowRate: (u.borrowRate || 0) * k, periodsPerYear: u.periodsPerYear });

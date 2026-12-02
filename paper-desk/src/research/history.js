@@ -121,4 +121,18 @@ export function makePanel(barsBySymbol) {
   return { dates, symbols, open, close };
 }
 
+/**
+ * The Crypto Fear and Greed index (alternative.me), every day since February
+ * 2018, as a Map of 'YYYY-MM-DD' (UTC) to its value from 0 to 100. Free, no key.
+ */
+export async function fearGreedHistory({ base = 'https://api.alternative.me' } = {}) {
+  const j = await getJSON('alternative.me', `${base}/fng/?limit=0&format=json`);
+  const out = new Map();
+  for (const x of j?.data || []) {
+    const v = Number(x.value);
+    if (Number.isFinite(v)) out.set(new Date(Number(x.timestamp) * 1000).toISOString().slice(0, 10), v);
+  }
+  return out;
+}
+
 export { DAY };

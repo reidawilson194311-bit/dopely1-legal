@@ -286,3 +286,30 @@ test('an untuned rule has nothing to overfit, and the report shows the new verdi
   assert.ok(j.gates.some((g) => g.gate === 'low turnover' && g.pass));
   assert.match(researchPage(res), /\| \*\*strong\*\* \| (\*\*PASS\*\*|fail) \|.*\| Rule X \*\(as published\)\* \| etf \|/);
 });
+
+test('red mode: the breakout rule takes no new coin while the market is down, and keeps what it holds', () => {
+  const n = 320;
+  const day = (i) => new Date(Date.UTC(2020, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
+  // BTC rises, then falls hard from day 250; ALT breaks out to a new high on day 300.
+  const btc = Array.from({ length: n }, (_, i) => (i < 250 ? 100 * 1.004 ** i : 100 * 1.004 ** 250 * 0.99 ** (i - 250)) * (i % 2 ? 1.01 : 0.99));
+  const alt = Array.from({ length: n }, (_, i) => (i === 300 ? 200 : 50 * (i % 2 ? 1.01 : 0.99)));
+  const bars = new Map([['BTC', btc], ['ALT', alt]].map(([s, cs]) => [s, cs.map((c, i) => ({ d: day(i), o: c, c }))]));
+  const panel = makePanel(bars);
+  const fearGreed = new Map(Array.from({ length: n }, (_, i) => [day(i), i < 290 ? 50 : 10]));
+  const vs = dailyVariants({ universe: 'x', periodsPerYear: 365, targetVol: 0.5, regime: { symbol: 'BTC', fearGreed } });
+  const regime = vs.filter((v) => v.family === 'trend-breakout-regime');
+  assert.deepEqual(regime.map((v) => v.name), ['trend-breakout-regime:20d-vol-above-sma50', 'trend-breakout-regime:20d-vol-above-sma200', 'trend-breakout-regime:20d-vol-fear-greed-above-20']);
+  for (const v of regime) {
+    const decide = v.make(panel);
+    let held = {};
+    for (let t = 0; t <= 300; t++) held = decide(t) ?? held;
+    assert.ok(!held.ALT, `${v.name}: no new breakout in red mode`);
+  }
+  // Without the filter the same rule buys the breakout.
+  const plain = vs.find((v) => v.name === 'trend-breakout:20d-vol');
+  const decide = plain.make(panel);
+  let held = {};
+  for (let t = 0; t <= 300; t++) held = decide(t) ?? held;
+  assert.ok(held.ALT > 0);
+  assert.equal(dailyVariants({ universe: 'x', periodsPerYear: 365, targetVol: 0.5, regime: { symbol: 'BTC' } }).filter((v) => v.family === 'trend-breakout-regime').length, 2, 'no Fear and Greed data, no Fear and Greed test');
+});

@@ -170,7 +170,7 @@ function membership(pick, ctx) {
   };
 }
 
-export function dailyVariants({ universe, periodsPerYear, targetVol }) {
+export function dailyVariants({ universe, periodsPerYear, targetVol, regime = null }) {
   const out = [];
   const add = (family, name, params, make) => out.push({ family, name: `${family}:${name}`, params, universe, make });
 
@@ -225,6 +225,38 @@ export function dailyVariants({ universe, periodsPerYear, targetVol }) {
         const trend = ind.sma(s, 200)[t];
         return trend != null && c > trend && r < below;
       }), ctx));
+    }
+  }
+
+  // E. The live crypto trend desk's breakout rule (20 days, sized by risk), but
+  //    no new entries while the whole market is in "red mode": its benchmark
+  //    (BTC or SPY) under its own average, or, for crypto, the Fear and Greed
+  //    index at 20 or below. Existing holdings keep their exit rule.
+  //    (Cooper, Gutierrez and Hameed 2004: momentum pays after up markets, not
+  //    after down ones; the "RED mode" in the 20-page Grok Bot desk post.)
+  if (regime?.symbol) {
+    const above = (n) => (panel, ind, t) => {
+      const m = ind.sma(regime.symbol, n)[t];
+      const c = panel.close[regime.symbol]?.[t];
+      return m == null || c == null || c > m;
+    };
+    const filters = [
+      ['above-sma50', above(50)],
+      ['above-sma200', above(200)],
+    ];
+    if (regime.fearGreed) {
+      // The index for a day is published at that day's 00:00 UTC, before its close.
+      filters.push(['fear-greed-above-20', (panel, ind, t) => {
+        const v = regime.fearGreed.get(panel.dates[t]);
+        return v == null || v > 20;
+      }]);
+    }
+    const ctx = { sizing: 'vol', targetVol, periodsPerYear };
+    for (const [name, ok] of filters) {
+      add('trend-breakout-regime', `20d-vol-${name}`, { n: 20, regime: name }, membership((panel, ind, t, held) => {
+        const members = breakoutMembers(panel, ind, t, held, 20);
+        return ok(panel, ind, t) ? members : members.filter((s) => held.has(s));
+      }, ctx));
     }
   }
   return out;
@@ -420,6 +452,7 @@ export const EVIDENCE = {
   'as-published:faber-10-month': ['mixed', 'long-only trend on five assets; no short side'],
   'trend-average': ['mixed', 'long-only trend in one asset class: lacks the breadth and short side the evidence relies on'],
   'trend-breakout': ['mixed', 'long-only trend in one asset class: lacks the breadth and short side the evidence relies on'],
+  'trend-breakout-regime': ['mixed', 'momentum pays after up markets, not after down ones (Cooper, Gutierrez & Hameed 2004); the filter itself is a social-media rule'],
   'as-published:turtle-55-20': ['mixed', 'long-only trend in one asset class'],
   'as-published:golden-cross-spy': ['weak', 'single-market chart rule; such rules failed out of sample (Sullivan, Timmermann & White 1999)'],
   'as-published:golden-cross-btc': ['weak', 'single-market chart rule; crypto momentum is sample-dependent (Grobys et al.)'],
