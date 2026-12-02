@@ -99,7 +99,24 @@ export function indicators(panel) {
   };
 }
 
-const live = (panel, t) => panel.symbols.filter((s) => panel.close[s][t] != null);
+export const live = (panel, t) => panel.symbols.filter((s) => panel.close[s][t] != null);
+
+/**
+ * The breakout rule's holdings on day t (Donchian; the Turtles): a symbol not
+ * held comes in when it closes at or above its highest close of the n days
+ * before; one held stays in while it closes above its lowest close of the n/2
+ * days before. Shared by the research desk and the crypto trend desk.
+ */
+export function breakoutMembers(panel, ind, t, held, n) {
+  return live(panel, t).filter((s) => {
+    const c = panel.close[s][t];
+    const entry = ind.range(s, n, t);
+    const exit = ind.range(s, Math.round(n / 2), t);
+    if (!entry || !exit) return false;
+    if (held.has(s)) return c > exit.lo;
+    return c >= entry.hi;
+  });
+}
 
 /**
  * Momentum rotation's book on day t: the k strongest over the last `lookback`
@@ -119,7 +136,7 @@ export function rotationTargets(panel, ind, t, { lookback, k, absolute = false }
  * Turn a set of symbols to hold into weights: equal, or scaled down for
  * volatile ones so each aims at targetVol (never above an equal share).
  */
-function weigh(members, panel, t, ind, { sizing, targetVol, periodsPerYear }) {
+export function weigh(members, panel, t, ind, { sizing, targetVol, periodsPerYear }) {
   const u = live(panel, t).length || 1;
   const out = {};
   for (const s of members) {
@@ -173,14 +190,7 @@ export function dailyVariants({ universe, periodsPerYear, targetVol }) {
   for (const n of [20, 55]) {
     for (const sizing of ['equal', 'vol']) {
       const ctx = { sizing, targetVol, periodsPerYear };
-      add('trend-breakout', `${n}d-${sizing}`, { n, sizing }, membership((panel, ind, t, held) => live(panel, t).filter((s) => {
-        const c = panel.close[s][t];
-        const entry = ind.range(s, n, t);
-        const exit = ind.range(s, Math.round(n / 2), t);
-        if (!entry || !exit) return false;
-        if (held.has(s)) return c > exit.lo;
-        return c >= entry.hi;
-      }), ctx));
+      add('trend-breakout', `${n}d-${sizing}`, { n, sizing }, membership((panel, ind, t, held) => breakoutMembers(panel, ind, t, held, n), ctx));
     }
   }
 

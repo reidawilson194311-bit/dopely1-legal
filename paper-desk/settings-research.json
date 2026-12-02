@@ -5,6 +5,7 @@
   "CRYPTO_COST_RATE": 0.0065,
   "CRYPTO_TARGET_VOL": 0.6,
   "CRYPTO_BENCHMARK": "BTC-USD",
+  "CRYPTO_TREND": { "N": 20, "SIZING": "vol", "START_EQUITY": 10000, "REBALANCE_DAYS": 21, "MIN_TRADE_FRACTION": 0.01, "TAKER_FEE_PCT": 0.6 },
 
   "ETF_SYMBOLS": ["SPY", "QQQ", "IWM", "DIA", "EFA", "EEM", "TLT", "IEF", "GLD", "DBC",
                   "VNQ", "XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB"],

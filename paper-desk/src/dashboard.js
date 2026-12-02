@@ -15,6 +15,8 @@ import { ROOT } from './settings.js';
  *   controls   one row per control-desk night
  *   log        the decision log: rebalances, orders, control trades and research runs, newest first
  *   markets    the last 130 trading days of SPY, 60/40 and the paper account, each as an index from 100
+ *   crypto     the crypto trend desk: one row per coin, with its breakout levels and what is held
+ *   tquotes, tbtc, tnews, tmeta   the market terminal snapshot, when one is given (terminal-snapshot)
  */
 
 export const FUNDS = {
@@ -97,11 +99,13 @@ function controlEnd() {
   }
 }
 
-export function buildDashboard(root, { now = Date.now() } = {}) {
+export function buildDashboard(root, { now = Date.now(), terminal = null } = {}) {
   const rebalances = readDir(join(root, 'trend', 'rebalances')).filter((r) => !r.dryRun && !r.skipReason);
   const last = rebalances.at(-1) || null;
   const runs = readDir(join(root, 'research', 'runs'));
   const lastRun = runs.at(-1) || null;
+  const ctDays = readDir(join(root, 'crypto-trend', 'days')).filter((d) => !d.dryRun && !d.skipReason);
+  const ct = ctDays.at(-1) || null;
   const nights = ['meme', 'crypto']
     .flatMap((desk) => readDir(join(root, desk, 'nights')).map((n) => ({ ...n, desk: n.desk || desk })))
     .sort((a, b) => (nightEnd(a) || '').localeCompare(nightEnd(b) || ''));
@@ -207,6 +211,14 @@ export function buildDashboard(root, { now = Date.now() } = {}) {
     }
     add(nightEnd(n), tag, 'NIGHT', `night ends · ${n.trades} trades · ${n.green} green / ${n.red} red · $${n.start.toFixed(2)} → $${n.final.toFixed(2)}`, { pnl: r2(n.final - n.start) });
   }
+  for (const d of ctDays) {
+    const t0 = Date.parse(d.at);
+    const held = (d.positions || []).map((p) => `${p.symbol.replace('-USD', '')} ${Math.round(p.weight * 100)}%`).join(', ');
+    add(d.at, 'CTREND', 'DAY', `${d.asOf} close · $${d.equity.toFixed(2)} · ${held || 'all cash'}`);
+    (d.trades || []).forEach((x, i) =>
+      add(new Date(t0 + i + 1).toISOString(), 'CTREND', x.side === 'buy' ? 'BUY' : 'SELL', `${x.side} ${x.symbol.replace('-USD', '')} $${Number(x.usd).toFixed(2)} · ${x.why}`, { symbol: x.symbol }),
+    );
+  }
   for (const run of runs.slice(-2)) {
     const fams = run.families || [];
     const top = [...fams].sort((a, b) => (b.gates || []).filter((g) => g.pass).length - (a.gates || []).filter((g) => g.pass).length)[0];
@@ -276,7 +288,35 @@ export function buildDashboard(root, { now = Date.now() } = {}) {
     cryptoIn: crypto.in,
     cryptoOut: crypto.out,
     cryptoNights: crypto.nights,
+    ctAsOf: ct?.asOf ?? null,
+    ctStart: ct?.start?.asOf ?? null,
+    ctStartEquity: ct?.start?.equity ?? null,
+    ctEquity: ct?.equity ?? null,
+    ctCash: ct?.cash ?? null,
+    ctSince: ct?.sinceStart ?? null,
+    ctBtcSince: ct?.btcSinceStart ?? null,
+    ctHeld: ct ? ct.positions.length : null,
+    ctHolding: ct ? ct.positions.map((p) => `${p.symbol.replace('-USD', '')} ${Math.round(p.weight * 100)}%`).join(', ') || 'all cash' : null,
+    ctDays: ctDays.length,
+    terminalAt: terminal?.at ?? null,
   };
+  const cryptoRows = ct
+    ? Object.entries(ct.signals).map(([symbol, x]) => {
+        const p = ct.positions.find((q) => q.symbol === symbol);
+        return {
+          symbol,
+          coin: symbol.replace('-USD', ''),
+          held: Boolean(p),
+          weight: p ? p.weight : 0,
+          value: p ? p.value : 0,
+          close: x.close,
+          entryHigh: x.entryHigh,
+          exitLow: x.exitLow,
+          toBreakout: x.entryHigh ? r4(x.close / x.entryHigh - 1) : null,
+          vol: x.vol,
+        };
+      })
+    : [];
 
   return {
     summary: [summary],
@@ -286,5 +326,10 @@ export function buildDashboard(root, { now = Date.now() } = {}) {
     controls,
     log: log.slice(0, 150),
     markets,
+    crypto: cryptoRows,
+    tquotes: terminal?.quotes || [],
+    tbtc: terminal?.btc || [],
+    tnews: (terminal?.news || []).map((n, i) => ({ rank: i + 1, ...n })),
+    tmeta: [{ at: terminal?.at ?? null, quotes: terminal?.quotes?.length ?? 0, headlines: terminal?.news?.length ?? 0, errors: (terminal?.errors || []).join('; ') }],
   };
 }

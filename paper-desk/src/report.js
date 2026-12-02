@@ -214,7 +214,7 @@ export function resultsPage(nights, desk = 'meme') {
 }
 
 /** The front page: one line per desk, so the three can be compared at a glance. */
-export function resultsIndex(desks, { research = false, trend = false } = {}) {
+export function resultsIndex(desks, { research = false, trend = false, cryptoTrend = false } = {}) {
   const rows = desks.map(({ name, nights }) => {
     const t = totals(nights);
     const word = sessionWord(name);
@@ -233,6 +233,9 @@ export function resultsIndex(desks, { research = false, trend = false } = {}) {
             : '**[Evidence desk: trend](trend/)**: diversified trend following, long and short, across stocks, bonds, commodities and currencies, rebalanced monthly on the Alpaca paper account.',
           '',
         ]
+      : []),
+    ...(cryptoTrend
+      ? ["**[Crypto trend desk](crypto-trend/)**: the research desk's breakout rule on 12 major coins, once a day, sized by risk, the rest in cash; paper fills at Coinbase prices.", '']
       : []),
     ...(research ? ['**[Research leaderboard](research/)**: every strategy tested on history, sorted by strength of outside evidence.', ''] : []),
     '## Control desks',
