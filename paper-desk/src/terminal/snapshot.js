@@ -63,6 +63,63 @@ export const WATCH = [
   ['rate', '^TNX', 'US 10-year yield', 'Rates'],
 ];
 
+/** Perpetual futures to read on Hyperliquid (public info API, no key). */
+export const PERPS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'HYPE'];
+
+/**
+ * Crypto sentiment and derivatives, as information beside the prices: the
+ * Fear and Greed index (alternative.me) and, from Hyperliquid's public info
+ * API, each perpetual's funding rate, open interest, volume and premium. The
+ * 20-page desk post reads these; here they are shown, not traded.
+ */
+export function cryptoInfo({ fngBase = 'https://api.alternative.me', hlBase = 'https://api.hyperliquid.xyz' } = {}) {
+  const fetchJSON = async (url, init) => {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 20_000);
+    try {
+      const res = await fetch(url, { ...init, signal: ac.signal });
+      const text = await res.text();
+      if (!res.ok) throw new SourceError(new URL(url).host, `HTTP ${res.status} ${text.slice(0, 120)}`, res.status);
+      return JSON.parse(text);
+    } catch (err) {
+      if (err instanceof SourceError) throw err;
+      throw new SourceError(new URL(url).host, err.name === 'AbortError' ? 'timeout' : err.message);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return {
+    async fearGreed(days = 30) {
+      const j = await fetchJSON(`${fngBase}/fng/?limit=${days}&format=json`);
+      return (j?.data || []).map((x) => ({ date: new Date(Number(x.timestamp) * 1000).toISOString().slice(0, 10), value: Number(x.value), label: x.value_classification })).reverse();
+    },
+    async perps(coins = PERPS) {
+      const [meta, ctxs] = await fetchJSON(`${hlBase}/info`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'metaAndAssetCtxs' }) });
+      const names = meta.universe.map((u) => u.name);
+      return coins
+        .map((c) => {
+          const i = names.indexOf(c);
+          if (i < 0) return null;
+          const x = ctxs[i];
+          const mark = Number(x.markPx);
+          const funding = Number(x.funding);
+          return {
+            coin: c,
+            mark,
+            change: Number(x.prevDayPx) ? mark / Number(x.prevDayPx) - 1 : null,
+            funding,
+            fundingAnnual: funding * 24 * 365,
+            openInterestUsd: Number(x.openInterest) * mark,
+            volume24h: Number(x.dayNtlVlm),
+            premium: Number(x.premium),
+            maxLeverage: meta.universe[i].maxLeverage ?? null,
+          };
+        })
+        .filter(Boolean);
+    },
+  };
+}
+
 const NEWS_QUERIES = ['stock market', 'Federal Reserve', 'NVDA', 'TSLA', 'AAPL', 'MSFT', 'AMZN', 'BTC-USD', 'COIN', 'oil prices'];
 
 export function yahoo({ base = YAHOO, gapMs = 220 } = {}) {
@@ -117,7 +174,7 @@ export function yahoo({ base = YAHOO, gapMs = 220 } = {}) {
 
 const r = (x, d = 4) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
 
-export async function terminalSnapshot({ source = yahoo(), now = Date.now(), log = () => {}, maxExtra = 25 } = {}) {
+export async function terminalSnapshot({ source = yahoo(), crypto = cryptoInfo(), now = Date.now(), log = () => {}, maxExtra = 25 } = {}) {
   const errors = [];
   const quotes = [];
   const bySymbol = new Map();
@@ -168,8 +225,29 @@ export async function terminalSnapshot({ source = yahoo(), now = Date.now(), log
     return { id: n.id, time: n.time, source: n.source, title: n.title, link, related: related.map((x) => `${x.symbol} ${x.pct == null ? '–' : `${x.pct >= 0 ? '+' : ''}${(x.pct * 100).toFixed(2)}%`}`).join('  '), tickers: related.map((x) => x.symbol).join(' '), impact: r(impact, 6) };
   });
 
-  log(`terminal: ${quotes.length} quotes, ${btc.length} BTC points, ${news.length} headlines${errors.length ? `, ${errors.length} errors` : ''}`);
-  return { at: new Date(now).toISOString(), quotes, btc, news, errors };
+  let fng = [];
+  try {
+    fng = await crypto.fearGreed(30);
+  } catch (err) {
+    errors.push(`Fear and Greed: ${err.message}`);
+  }
+  let derivs = [];
+  try {
+    derivs = (await crypto.perps()).map((d) => ({
+      ...d,
+      change: r(d.change, 6),
+      funding: r(d.funding, 8),
+      fundingAnnual: r(d.fundingAnnual, 4),
+      openInterestUsd: Math.round(d.openInterestUsd),
+      volume24h: Math.round(d.volume24h),
+      premium: r(d.premium, 6),
+    }));
+  } catch (err) {
+    errors.push(`Hyperliquid: ${err.message}`);
+  }
+
+  log(`terminal: ${quotes.length} quotes, ${btc.length} BTC points, ${news.length} headlines, ${derivs.length} perps, Fear and Greed ${fng.at(-1)?.value ?? '–'}${errors.length ? `, ${errors.length} errors` : ''}`);
+  return { at: new Date(now).toISOString(), quotes, btc, news, fng, derivs, errors };
 }
 
 /** A plain-text rendering of the snapshot for a terminal or a workflow log. */
@@ -179,6 +257,11 @@ export function terminalText(s) {
   for (const [group, title] of [['index', 'GLOBAL EQUITIES'], ['stock', 'KEY STOCKS (US)'], ['crypto', 'CRYPTO'], ['commodity', 'COMMODITIES'], ['fx', 'FX'], ['rate', 'RATES']]) {
     lines.push('', title);
     for (const q of s.quotes.filter((x) => x.group === group)) lines.push(`  ${q.symbol.padEnd(10)} ${q.name.padEnd(26)} ${String(q.last).padStart(12)} ${pct(q.pct)}`);
+  }
+  if (s.fng?.length) lines.push('', `FEAR AND GREED  ${s.fng.at(-1).value} (${s.fng.at(-1).label}); a week ago ${s.fng.at(-8)?.value ?? '–'}`);
+  if (s.derivs?.length) {
+    lines.push('', 'PERPS (Hyperliquid)            mark   funding/yr   open interest');
+    for (const d of s.derivs) lines.push(`  ${d.coin.padEnd(6)} ${String(d.mark).padStart(12)} ${pct(d.fundingAnnual)} ${('$' + Math.round(d.openInterestUsd / 1e6) + 'M').padStart(14)}`);
   }
   lines.push('', 'LATEST NEWS');
   for (const n of s.news.slice(0, 12)) lines.push(`  ${n.time.slice(11, 16)} ${String(n.source).slice(0, 14).padEnd(14)} ${n.title.slice(0, 80)}  ${n.related}`);
