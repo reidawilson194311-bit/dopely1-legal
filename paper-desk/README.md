@@ -50,12 +50,55 @@ So, in order:
 |---|---|---|---|
 | evidence (`trend/`) | **Evidence-backed, primary** | The blend: diversified trend following (long and short, 10% volatility target), cross-asset momentum and SPY at equal risk, across 23 ETFs (stocks, bonds, commodities, currencies), on the Alpaca **paper** account | Checked Mondays about 7:20am Pacific; rebalances on the first Monday of each month |
 | research | **Primary** | Tests every idea on history; the leaderboard is sorted by evidence | Saturdays 10:17am Pacific |
+| crypto trend (`crypto-trend/`) | Paper, from 2 Dec | The research desk's breakout rule on 12 major coins, once a day: in on a new 20-day high, out on a new 10-day low, sized by risk, the rest in cash. Paper fills at Coinbase prices with a 0.6% fee | Daily, after the 00:00 UTC close |
 | `meme` | Retired 1 Dec | New Solana memecoins, real Jupiter quotes plus the article's fees (~7% round trip). Three nights, all losses ($204 in, $140.30 out), most of it to coins that couldn't be sold | Manual only |
 | `crypto` | Control, ends 14 Dec | BTC, ETH, SOL and others at the live bid/ask with a 0.6% taker fee (~1.3% round trip) | Overnight |
 | `stocks` | Retired | Intraday most-active US stocks | Manual only |
 
-Every desk tags its Telegram messages (`[BLEND]`, `[RESEARCH]`, `[MEME]`,
-`[CRYPTO]`), so they share one chat.
+Every desk tags its Telegram messages (`[BLEND]`, `[CRYPTO TREND]`,
+`[RESEARCH]`, `[CRYPTO]`), so they share one chat.
+
+## The crypto trend desk (paper)
+
+`src/cryptotrend/desk.js`, using the research desk's own `breakoutMembers`
+and `weigh`, so what trades is what was tested. In the research (2019 to
+2026, years it wasn't tuned on) the breakout family on crypto majors passed 5
+of 7 checks: +25% a year and a Sharpe of 0.84 against +42% and 0.88 for
+holding Bitcoin, with a worst drop of −45% against Bitcoin's −77%. A smoother
+ride than holding Bitcoin, not a better return.
+
+Once a day after the 00:00 UTC close (`.github/workflows/paper-desk-crypto-trend.yml`):
+
+1. It reads daily closes for the 12 coins in `CRYPTO_SYMBOLS`.
+2. A coin not held comes in when it closes at or above its highest close of
+   the 20 days before; one held stays while it closes above its lowest close
+   of the 10 days before.
+3. Each holding is sized toward the crypto volatility target, never above an
+   equal share (1/12); the rest stays in cash. The book is resized when the
+   set of coins changes and every 21 days.
+4. Trades are paper fills at Coinbase's live bid and ask with a 0.6% fee each
+   way. It starts with $10,000 of pretend money (`CRYPTO_TREND` in
+   `settings-research.json`).
+5. Each day is saved to `crypto-trend/days/` on the results branch; the
+   latest day is the desk's state, so a second run for the same close does
+   nothing. Telegram gets a `[CRYPTO TREND]` line.
+
+## The command center's terminal
+
+The command center has a Terminal view after the Bloomberg-style screen in
+[this X post](https://x.com/ludoonchart/status/2127876896729756097):
+world indices, key US stocks, a market-impact map by region, FX,
+commodities, crypto and rates, Bitcoin's last day with 100 simulated paths
+for the next 6 hours, top stories and a news feed with each headline's
+tickers and their moves, and a ticker command bar.
+
+`node src/cli.js terminal-snapshot --out FILE` takes the snapshot from Yahoo
+Finance's public chart and search endpoints (the ones the post's yfinance
+uses), with no key and no dependency, and prints it as text.
+`dashboard-data RESULTS --terminal FILE` adds it to the command center's
+data. The simulated paths reshuffle the last day's 5-minute moves: a picture
+of recent volatility, not a forecast. The snapshot is retaken each morning,
+so the screen isn't live.
 
 ## The evidence desk (paper)
 
@@ -353,6 +396,9 @@ year.
   sends a status on the others. *Run workflow* with **dry run** ticked works out
   the orders without sending any; **force** rebalances even if the month is
   already done.
+- **Crypto trend, daily** (`.github/workflows/paper-desk-crypto-trend.yml`):
+  20 minutes after the 00:00 UTC close (4:20pm Pacific). A second run for the
+  same close does nothing.
 - **Research, Saturdays** (`.github/workflows/paper-desk-research.yml`): 10:17am
   Pacific.
 - **Control, overnight until 14 December** (`.github/workflows/paper-desk.yml`):

@@ -1,0 +1,64 @@
+name: paper desk crypto trend
+
+# The daily crypto trend desk, on paper. Once a day after the 00:00 UTC close
+# it runs the research desk's breakout rule on 12 major coins: a coin comes in
+# on a new 20-day high and goes out on a new 10-day low, sized by its own
+# volatility, the rest in cash. Fills are paper fills at Coinbase's live bid
+# and ask with a 0.6% fee each way: no account, no key, nothing sent.
+#
+# The desk's state is the previous day on the paper-desk-results branch, so a
+# second run for the same close does nothing. Reports to Telegram tagged
+# [CRYPTO TREND] and to crypto-trend/ on the results branch.
+
+on:
+  schedule:
+    # 00:20 UTC, 20 minutes after the daily close (4:20pm Pacific; 5:20pm in daylight time).
+    - cron: '20 0 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Work out the trades but make none'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-desk-crypto-trend
+  cancel-in-progress: false
+
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: paper-desk
+    env:
+      TZ: America/Los_Angeles
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Past days, for the desk's state
+        run: |
+          mkdir -p "$RUNNER_TEMP/history"
+          if git ls-remote --exit-code --heads origin paper-desk-results > /dev/null; then
+            git fetch --quiet origin paper-desk-results
+            git archive FETCH_HEAD crypto-trend/days 2> /dev/null | tar -x -C "$RUNNER_TEMP/history" || true
+          fi
+
+      - name: Run the day on paper
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: node --disable-warning=ExperimentalWarning src/cli.js crypto-trend $DRY_RUN --out "$RUNNER_TEMP/crypto-trend" --history "$RUNNER_TEMP/history/crypto-trend/days"
+
+      - name: Save to the paper-desk-results branch
+        if: always()
+        run: bash ci/save-crypto-trend.sh "$RUNNER_TEMP/crypto-trend"

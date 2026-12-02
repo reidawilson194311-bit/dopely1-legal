@@ -102,3 +102,37 @@ test('an empty results branch still builds', () => {
   assert.equal(d.positions.length, 23);
   assert.deepEqual([d.log.length, d.research.length, d.markets.length], [0, 0, 0]);
 });
+
+test('command center data: the crypto trend desk and the terminal snapshot', () => {
+  const root = fakeResults();
+  mkdirSync(join(root, 'crypto-trend', 'days'), { recursive: true });
+  writeFileSync(
+    join(root, 'crypto-trend', 'days', '2026-12-01.json'),
+    JSON.stringify({
+      desk: 'crypto-trend', at: '2026-12-02T07:05:00Z', asOf: '2026-12-01', dryRun: false,
+      start: { asOf: '2026-12-01', equity: 10000, btc: 60000 }, equity: 9990, cash: 8000, sinceStart: -0.001, btcSinceStart: 0,
+      positions: [{ symbol: 'BTC-USD', qty: 0.033, price: 60000, value: 1990, weight: 0.1992 }],
+      trades: [{ symbol: 'BTC-USD', side: 'buy', usd: 2000, why: 'entry' }],
+      signals: { 'BTC-USD': { close: 60000, entryHigh: 59000, exitLow: 55000, inTrend: true, vol: 0.5 }, 'ETH-USD': { close: 1600, entryHigh: 2000, exitLow: 1550, inTrend: false, vol: 0.6 } },
+    }),
+  );
+  const terminal = {
+    at: '2026-12-02T17:40:00Z',
+    quotes: [{ group: 'stock', symbol: 'NVDA', name: 'Nvidia', region: 'US', last: 150, change: 3, pct: 0.02 }],
+    btc: [{ t: '2026-12-02T17:35:00Z', price: 60000 }],
+    news: [{ id: 'a', time: '2026-12-02T17:30:00Z', source: 'Reuters', title: 'Chips rally', link: null, related: 'NVDA +2.00%', tickers: 'NVDA', impact: 0.02 }],
+    errors: ['^BSESN: HTTP 404'],
+  };
+  const d = buildDashboard(root, { terminal });
+  const s = d.summary[0];
+  assert.deepEqual([s.ctEquity, s.ctHolding, s.ctDays, s.terminalAt], [9990, 'BTC 20%', 1, '2026-12-02T17:40:00Z']);
+  assert.deepEqual(d.crypto.map((c) => [c.coin, c.held, c.toBreakout]), [['BTC', true, 0.0169], ['ETH', false, -0.2]]);
+  assert.ok(d.log.some((x) => x.desk === 'CTREND' && x.kind === 'BUY' && x.text === 'buy BTC $2000.00 · entry'));
+  assert.ok(d.log.some((x) => x.desk === 'CTREND' && x.kind === 'DAY' && /BTC 20%/.test(x.text)));
+  assert.equal(d.tquotes.length, 1);
+  assert.equal(d.tnews[0].rank, 1);
+  assert.deepEqual(d.tmeta, [{ at: '2026-12-02T17:40:00Z', quotes: 1, headlines: 1, errors: '^BSESN: HTTP 404' }]);
+  // Without a snapshot the terminal sections are empty, not missing.
+  const bare = buildDashboard(fakeResults());
+  assert.deepEqual([bare.tquotes.length, bare.tnews.length, bare.tmeta[0].at, bare.crypto.length], [0, 0, null, 0]);
+});

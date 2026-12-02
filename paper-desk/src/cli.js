@@ -16,6 +16,8 @@ import { telegram } from './telegram.js';
 import { runResearch, researchReport, researchPage } from './research/run.js';
 import { rebalanceTrend, trendMessage, trendPage, trendPerformance } from './trend/rebalance.js';
 import { buildDashboard } from './dashboard.js';
+import { runCryptoTrend, cryptoTrendMessage, cryptoTrendPage } from './cryptotrend/desk.js';
+import { terminalSnapshot, terminalText } from './terminal/snapshot.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ROOT } from './settings.js';
 
@@ -47,6 +49,12 @@ async function main() {
       return trendRebalance();
     case 'dashboard-data':
       return dashboardData();
+    case 'crypto-trend':
+      return cryptoTrend();
+    case 'terminal-snapshot':
+      return terminalSnapshotCmd();
+    case 'crypto-trend-page':
+      return console.log(cryptoTrendPage(readTrend(args[1])));
     case 'trend-page':
       return console.log(trendPage(readTrend(args[1])));
     case 'research-page':
@@ -85,7 +93,10 @@ async function main() {
   npm run telegram              find your chat id and send a test message
   node src/cli.js trend-rebalance [--dry-run] [--force] [--history DIR] [--out DIR]   the evidence desk's monthly paper rebalance (PAPER_DESIGN)
   node src/cli.js trend-page DIR   the evidence desk's page from a folder of rebalance files
-  node src/cli.js dashboard-data RESULTS [--out FILE]   the command center's data from a results-branch checkout
+  node src/cli.js dashboard-data RESULTS [--terminal FILE] [--out FILE]   the command center's data from a results-branch checkout
+  node src/cli.js crypto-trend [--dry-run] [--history DIR] [--out DIR]   the crypto trend desk's daily paper run
+  node src/cli.js crypto-trend-page DIR   the crypto trend desk's page from a folder of daily records
+  node src/cli.js terminal-snapshot [--out FILE]   a market terminal snapshot (indices, stocks, FX, commodities, crypto, news)
   npm run research              backtest every written-down strategy and put it through the Validator
                   [--quick]     a few coins and a month of 5-minute bars, to try it out
                   [--out DIR]   write report.txt and result.json there`);
@@ -378,11 +389,44 @@ async function research() {
 /** The command center's data, one JSON file with a section per panel, from a checkout of the results branch. */
 function dashboardData() {
   const root = args[1];
-  if (!root || !existsSync(root)) throw new Error('usage: dashboard-data RESULTS_DIR [--out FILE]');
-  const json = JSON.stringify(buildDashboard(root));
+  if (!root || !existsSync(root)) throw new Error('usage: dashboard-data RESULTS_DIR [--terminal FILE] [--out FILE]');
+  const term = flag('terminal');
+  const terminal = term && term !== true && existsSync(term) ? JSON.parse(readFileSync(term, 'utf8')) : null;
+  const json = JSON.stringify(buildDashboard(root, { terminal }));
   const out = flag('out');
   if (out && out !== true) writeFileSync(out, json);
   else console.log(json);
+}
+
+/**
+ * The crypto trend desk: one daily paper run after the 00:00 UTC close.
+ * --history DIR holds past days (the latest is the desk's state);
+ * --dry-run works out the trades without making them.
+ */
+async function cryptoTrend() {
+  const R = JSON.parse(readFileSync(join(ROOT, 'settings-research.json'), 'utf8'));
+  const past = readTrend(flag('history') === true ? undefined : flag('history'));
+  const last = past.filter((x) => !x.dryRun && !x.skipReason).at(-1) || null;
+  const r = await runCryptoTrend({ settings: R, last, dryRun: Boolean(flag('dry-run')) });
+  const msg = cryptoTrendMessage(r);
+  console.log(msg);
+  const out = flag('out');
+  if (out && out !== true) {
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, 'day.json'), JSON.stringify(r));
+  }
+  if (e.telegramToken && e.telegramChatId) {
+    await telegram({ token: e.telegramToken, chatId: e.telegramChatId }).send(msg).catch((err) => console.log(`telegram: ${err.message}`));
+  }
+}
+
+/** The market terminal's snapshot: printed as text, and written as JSON with --out. */
+async function terminalSnapshotCmd() {
+  const snap = await terminalSnapshot({ log: console.error });
+  console.log(terminalText(snap));
+  const out = flag('out');
+  if (out && out !== true) writeFileSync(out, JSON.stringify(snap));
+  if (snap.quotes.length === 0) process.exitCode = 1;
 }
 
 /** All saved rebalances in a folder, oldest first. */
@@ -434,7 +478,7 @@ function resultsIndexCmd() {
     return { name, nights };
   });
   const R = JSON.parse(readFileSync(join(ROOT, 'settings-research.json'), 'utf8'));
-  console.log(resultsIndex(desks, { research: existsSync(join(root, 'research')), trend: existsSync(join(root, 'trend')) && (R.PAPER_DESIGN || 'trend') }));
+  console.log(resultsIndex(desks, { research: existsSync(join(root, 'research')), trend: existsSync(join(root, 'trend')) && (R.PAPER_DESIGN || 'trend'), cryptoTrend: existsSync(join(root, 'crypto-trend')) }));
 }
 
 function lastNight(db) {
