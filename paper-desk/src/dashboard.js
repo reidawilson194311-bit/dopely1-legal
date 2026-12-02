@@ -53,6 +53,7 @@ const DESK_TAGS = { meme: 'MEME', crypto: 'CRYPTO', stocks: 'STOCKS' };
 const FAMILY_NAMES = {
   'trend-average': 'Trend: above a moving average',
   'trend-breakout': 'Trend: new highs and lows',
+  'trend-breakout-regime': 'Trend: new highs, none in red mode',
   'momentum-rotation': 'Momentum rotation',
   'mean-reversion': 'Mean reversion: RSI(2) dips',
   'diversified-trend': 'Diversified trend, tuned',
