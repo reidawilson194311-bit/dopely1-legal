@@ -4,6 +4,8 @@ Paper trading only: no wallet and no real money. The process puts the strongest 
 
 **[Evidence desk: the blend](trend/)**: diversified trend following, cross-asset momentum and SPY at equal risk, netted into one book across stocks, bonds, commodities and currencies, rebalanced monthly on the Alpaca paper account.
 
+**[Crypto trend desk](crypto-trend/)**: the research desk's breakout rule on 12 major coins, once a day, sized by risk, the rest in cash; paper fills at Coinbase prices.
+
 **[Research leaderboard](research/)**: every strategy tested on history, sorted by strength of outside evidence.
 
 ## Control desks
@@ -13,8 +15,8 @@ Every session starts fresh at the same stack, so the totals add up separate sess
 
 | Desk | Sessions | In → out | x | Sessions up | Trades · avg trade after fees | Fees |
 |---|---|---|---|---|---|---|
-| [Memecoin desk (Solana)](meme/) | 3 nights | $204.00 → $140.30 | 0.69x | 0 of 3 | 9 · avg -62.23% | $3.42 |
+| [Memecoin desk (Solana), retired](meme/) | 3 nights | $204.00 → $140.30 | 0.69x | 0 of 3 | 9 · avg -62.23% | $3.42 |
 | [Crypto desk (majors on Coinbase data)](crypto/) | 2 nights | $136.00 → $134.86 | 0.99x | 0 of 2 | 5 · avg -1.54% | $0.90 |
-| [Stocks desk (Alpaca paper account)](stocks/) | no finished days yet | | | | | |
+| [Stocks desk (Alpaca paper account), retired](stocks/) | no finished days yet | | | | | |
 
 Tap a desk for every session and its full report. A single session proves nothing either way: look for the same answer over weeks.
