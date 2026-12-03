@@ -16,7 +16,7 @@ Every session starts fresh at the same stack, so the totals add up separate sess
 | Desk | Sessions | In → out | x | Sessions up | Trades · avg trade after fees | Fees |
 |---|---|---|---|---|---|---|
 | [Memecoin desk (Solana), retired](meme/) | 3 nights | $204.00 → $140.30 | 0.69x | 0 of 3 | 9 · avg -62.23% | $3.42 |
-| [Crypto desk (majors on Coinbase data)](crypto/) | 4 nights | $272.00 → $269.12 | 0.99x | 0 of 4 | 12 · avg -1.61% | $2.16 |
+| [Crypto desk (majors on Coinbase data)](crypto/) | 5 nights | $340.00 → $336.75 | 0.99x | 0 of 5 | 18 · avg -1.21% | $3.24 |
 | [Stocks desk (Alpaca paper account), retired](stocks/) | no finished days yet | | | | | |
 
 Tap a desk for every session and its full report. A single session proves nothing either way: look for the same answer over weeks.
