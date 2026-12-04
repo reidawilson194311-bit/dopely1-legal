@@ -3,7 +3,7 @@
 Paper trading only: no wallet and no real money. Every night starts fresh at the same stack.
 Each night has its full report and tuning notes in `nights/`.
 
-**5 nights: $340.00 in, $336.75 out, 0.99x. 0 of 5 finished above their start. Fees paid $3.24.**
+**6 nights: $408.00 in, $403.19 out, 0.99x. 0 of 6 finished above their start. Fees paid $4.50.**
 
 | Night | Entries | Start | Final | x | Trades | Green / Red | Avg trade | Fees | Symbols | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -12,3 +12,4 @@ Each night has its full report and tuning notes in `nights/`.
 | 2026-12-01-run4 | 20:45-01:30 PST | $68.00 | $67.27 | 0.99x | 3 | 0 / 3 | -1.63% | $0.54 | 11 |  |
 | 2026-12-02-run5 | 23:44-04:29 PST | $68.00 | $66.99 | 0.99x | 4 | 0 / 4 | -1.67% | $0.72 | 12 |  |
 | 2026-12-03-run6 | 05:19-10:04 PST | $68.00 | $67.63 | 0.99x | 6 | 2 / 4 | -0.42% | $1.08 | 14 |  |
+| 2026-12-03-run7 | 23:44-04:29 PST | $68.00 | $66.44 | 0.98x | 7 | 0 / 7 | -1.51% | $1.26 | 15 |  |
