@@ -47,11 +47,17 @@ jobs:
           node-version: '22'
 
       - name: Past days, for the desk's state
+        # From the repository root: git archive paths are relative to the current folder.
+        working-directory: .
         run: |
           mkdir -p "$RUNNER_TEMP/history"
           if git ls-remote --exit-code --heads origin paper-desk-results > /dev/null; then
             git fetch --quiet origin paper-desk-results
-            git archive FETCH_HEAD crypto-trend/days 2> /dev/null | tar -x -C "$RUNNER_TEMP/history" || true
+            # No folder yet means the desk has no history; otherwise a failed read stops the run.
+            if git cat-file -e FETCH_HEAD:crypto-trend/days 2> /dev/null; then
+              git archive FETCH_HEAD crypto-trend/days | tar -x -C "$RUNNER_TEMP/history"
+              echo "past days: $(ls "$RUNNER_TEMP/history/crypto-trend/days" | wc -l)"
+            fi
           fi
 
       - name: Run the day on paper

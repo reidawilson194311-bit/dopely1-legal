@@ -77,12 +77,18 @@ jobs:
           node-version: '22'
 
       - name: Past rebalances, for the running total
+        # From the repository root: git archive paths are relative to the current folder.
+        working-directory: .
         if: steps.gate.outputs.go == 'yes'
         run: |
           mkdir -p "$RUNNER_TEMP/history"
           if git ls-remote --exit-code --heads origin paper-desk-results > /dev/null; then
             git fetch --quiet origin paper-desk-results
-            git archive FETCH_HEAD trend/rebalances 2> /dev/null | tar -x -C "$RUNNER_TEMP/history" || true
+            # No folder yet means the desk has no history; otherwise a failed read stops the run.
+            if git cat-file -e FETCH_HEAD:trend/rebalances 2> /dev/null; then
+              git archive FETCH_HEAD trend/rebalances | tar -x -C "$RUNNER_TEMP/history"
+              echo "past rebalances: $(ls "$RUNNER_TEMP/history/trend/rebalances" | wc -l)"
+            fi
           fi
 
       - name: Rebalance the paper account
