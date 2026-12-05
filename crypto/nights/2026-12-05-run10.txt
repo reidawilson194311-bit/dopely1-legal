@@ -1,0 +1,20 @@
+CRYPTO NIGHT 1 08:49 -> 13:34 (4h 45m) · PAPER
+symbols 15 · trades 7 · 2 green / 5 red · reds -$1.21 · worst -$0.41 (HYPE-USD)
+best ETH-USD · in $14.93 · 09:11 -> 09:26 · +$0.14 (+0.9%) · score 83
+fees paid $1.26 (taker fee, both sides) · avg trade -0.91% after fees · exits trail 5, stop 1, night end 1
+scanner kills, latest reason per symbol: spread > 10 bps 2 · volume < $100K/h 1
+analyst: 14 symbols scored · 14 passed · weakest part of the rest: flow 5, move 3
+chain $68.00 -> $68.01 -> $67.06
+final $67.06 · 0.99x
+
+TUNING · night 1 · 7 closed trades
+1. analyst turned away the most: 8 coins. Top reasons: score below pass (8)
+2. worst reds: $HYPE-USD -$0.41 (score 80, weakest move, exit stop, -2.8%) · $SOL-USD -$0.31 (score 80, weakest move, exit trail, -2.1%) · $ADA-USD -$0.23 (score 85, weakest spread, exit trail, -1.5%)
+3. actual closed P&L -$0.94. Same night, one setting changed (estimates):
+   STOP_PCT -2             -$0.93  +$0.01
+   STOP_PCT -1             -$0.85  +$0.09
+   TRAIL_PCT 0.75          -$1.22  -$0.28
+   TRAIL_PCT 1.25          -$0.93  +$0.01
+   ANALYST_PASS 76         -$0.94  +$0.00  (skips 0 trades)
+4. on this one night, STOP_PCT -1 would have been worth about $0.09. That is hindsight, not evidence.
+5. nothing applied. Settings stay frozen during the test: changing them after each night is how backtests fool people. A change has to pass the research desk first.
