@@ -9,4 +9,4 @@ Weeks prove little. The research says designs like this earn their keep over yea
 | Rebalance | Design | Equity | Long / short | Gross | Biggest positions | Orders |
 |---|---|---|---|---|---|---|
 | 2026-11-30 | blend: trend 69%, momentum 15% (USO, DBC, EWJ), SPY 16% | $100,000 | 5 / 13 | 92% | −TIP 19%, +UUP 17%, +SPY 15%, +USO 6% | 18 |
-| 2026-12-07 | blend: trend 69%, momentum 15% (USO, DBC, EWJ), SPY 16% | $99,825 | 6 / 11 | 92% | +SPY 15%, −TIP 12%, +UUP 12%, −FXY 10% | 15 |
+| 2026-12-07 | blend: trend 69%, momentum 15% (USO, DBC, EWJ), SPY 16% | $99,822 | 6 / 11 | 92% | +SPY 15%, −TIP 12%, +UUP 12%, −FXY 10% | 1 |
