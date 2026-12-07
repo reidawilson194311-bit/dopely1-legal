@@ -1,0 +1,20 @@
+CRYPTO NIGHT 1 23:44 -> 04:29 (4h 45m) · PAPER
+symbols 13 · trades 6 · 0 green / 6 red · reds -$1.50 · worst -$0.32 (XRP-USD)
+best: no green trade
+fees paid $1.08 (taker fee, both sides) · avg trade -1.70% after fees · exits trail 6
+scanner kills, latest reason per symbol: spread > 10 bps 1
+analyst: 12 symbols scored · 11 passed · weakest part of the rest: flow 10, move 1
+chain $68.00 -> $66.50
+final $66.50 · 0.98x
+
+TUNING · night 1 · 6 closed trades
+1. analyst turned away the most: 12 coins. Top reasons: score below pass (12)
+2. worst reds: $XRP-USD -$0.32 (score 93, weakest spread, exit trail, -2.2%) · $NEAR-USD -$0.29 (score 85, weakest spread, exit trail, -2%) · $XLM-USD -$0.25 (score 75, weakest spread, exit trail, -1.7%)
+3. actual closed P&L -$1.50. Same night, one setting changed (estimates):
+   STOP_PCT -2             -$1.49  +$0.01
+   STOP_PCT -1             -$1.49  +$0.01
+   TRAIL_PCT 0.75          -$1.27  +$0.23
+   TRAIL_PCT 1.25          -$1.49  +$0.01
+   ANALYST_PASS 76         -$1.09  +$0.41  (skips 2 trades)
+4. on this one night, ANALYST_PASS 76 would have been worth about $0.41. That is hindsight, not evidence.
+5. nothing applied. Settings stay frozen during the test: changing them after each night is how backtests fool people. A change has to pass the research desk first.
