@@ -1,0 +1,11 @@
+CRYPTO NIGHT 1 23:45 -> 23:52 (0h 7m) · PAPER · IN PROGRESS
+symbols 11 · trades 1 · 0 green / 0 red · reds $0.00
+best: no green trade
+fees paid $0.09 (taker fee, both sides)
+scanner kills, latest reason per symbol: volume < $100K/h 1
+analyst: 10 symbols scored · 8 passed · weakest part of the rest: flow 4, move 3
+open now: HYPE-USD $14.96 (not in the chain until closed)
+chain $68.00
+final $68.00 · 1.00x
+
+no finished nights yet.
