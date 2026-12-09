@@ -17,6 +17,25 @@ export class SourceError extends Error {
   }
 }
 
+/**
+ * Alpaca's own reason for refusing a request. Alpaca also answers 403 when it
+ * rejects an order (a wash-trade check, an opposite order still pending), so
+ * only a bare 401 or 403 is put down to the keys; anything else shows its words.
+ */
+export function alpacaReason(status, text) {
+  let msg = '';
+  try {
+    const body = JSON.parse(text);
+    msg = typeof body === 'string' ? body : body?.message || '';
+  } catch {
+    msg = text || '';
+  }
+  msg = String(msg).replace(/\s+/g, ' ').trim().slice(0, 200);
+  const bare = !msg || /^(forbidden|unauthorized|access denied)\.?$/i.test(msg);
+  if (status === 401 || (status === 403 && bare)) return `${msg ? `${msg}: ` : ''}keys refused (are they the PAPER keys?)`;
+  return msg || '(no reason given)';
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Spaces calls to one host at least gapMs apart, so the free tiers never throttle us. */

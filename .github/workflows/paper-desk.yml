@@ -9,16 +9,16 @@ name: paper desk
 # loss, most of it to coins that could not be sold. Its results stay on the
 # results branch, and `run --desks meme` still works by hand.
 #
+# The crypto desk was a control, and it was stopped on 9 December 2026: 15
+# sessions, none of them up, 6 winning trades out of 60, and fees took $10.80
+# of the $12.07 lost. It no longer runs on a schedule, and the workflow is
+# switched off in Actions: turn it back on there to run a session by hand.
+#
 # Optional repository secrets:
 #   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID alerts and the report on your phone
 
 on:
-  schedule:
-    # 07:03 UTC is 11:03pm Pacific: 40 minutes of watching, entries 11:45pm to
-    # 4:30am, report about 4:40am. Cron is always UTC, so from mid-March to
-    # early November (daylight time) all of this runs an hour later.
-    # Off the hour, because scheduled runs on the hour start late.
-    - cron: '3 7 * * *'
+  # No schedule: the control is over (see above).
   workflow_dispatch:
     inputs:
       hours:
@@ -46,10 +46,9 @@ jobs:
     env:
       # Reports and the results page show Pacific times.
       TZ: America/Los_Angeles
-      # These short-horizon desks are now a control: they run until this date,
-      # long enough to check that paper results match what the backtest
-      # predicted, then the schedule stops running them (a manual run still works).
-      CONTROL_END: '2026-12-14'
+      # The last day of the control: the crypto desk's last finished session.
+      # The command center reads this date. Only a manual run starts it now.
+      CONTROL_END: '2026-12-08'
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:

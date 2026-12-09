@@ -41,10 +41,11 @@ So, in order:
    - Everything else needs a PASS first.
 3. **Real money** would need a PASS *and* a paper track record. Nothing here can
    trade real money.
-4. **Controls:** the intraday crypto desk runs until 14 December 2026, to check
-   that paper results match the backtest, then stops. The memecoin desk was
-   retired on 1 December after three losing nights, and the intraday stocks
-   desk before it.
+4. **Controls, now stopped:** the intraday crypto desk ran as a control to
+   check paper results against the backtest. It was stopped on 9 December
+   2026: 15 sessions, none up, 6 winning trades out of 60, $12.07 lost on $68 a
+   session, $10.80 of it fees. The memecoin desk was retired on 1 December
+   after three losing nights, and the intraday stocks desk before it.
 
 | Desk | Status | What it does | Runs |
 |---|---|---|---|
@@ -52,7 +53,7 @@ So, in order:
 | research | **Primary** | Tests every idea on history; the leaderboard is sorted by evidence | Saturdays 10:17am Pacific |
 | crypto trend (`crypto-trend/`) | Paper, from 2 Dec | The research desk's breakout rule on 12 major coins, once a day: in on a new 20-day high, out on a new 10-day low, sized by risk, the rest in cash. Paper fills at Coinbase prices with a 0.6% fee | Daily, after the 00:00 UTC close |
 | `meme` | Retired 1 Dec | New Solana memecoins, real Jupiter quotes plus the article's fees (~7% round trip). Three nights, all losses ($204 in, $140.30 out), most of it to coins that couldn't be sold | Manual only |
-| `crypto` | Control, ends 14 Dec | BTC, ETH, SOL and others at the live bid/ask with a 0.6% taker fee (~1.3% round trip) | Overnight |
+| `crypto` | Stopped 9 Dec | BTC, ETH, SOL and others at the live bid/ask with a 0.6% taker fee (~1.3% round trip). 15 sessions, none up | Manual only (workflow switched off) |
 | `stocks` | Retired | Intraday most-active US stocks | Manual only |
 
 Every desk tags its Telegram messages (`[BLEND]`, `[CRYPTO TREND]`,
@@ -165,14 +166,19 @@ backtest. On the other Mondays it sends a one-line status. Each rebalance:
 3. **The blend** adds the momentum and SPY sleeves at equal risk, as above.
 4. It moves the Alpaca **paper** account there with market orders in whole
    shares.
-   - A position that flips is closed, then reopened.
+   - A position that flips is closed first. The reopen waits until Alpaca
+     says the close has filled (up to 90 seconds), because Alpaca refuses it
+     while the close is pending. If the close doesn't fill, the reopen is held
+     back and the message says so; a forced run finishes it.
+   - Alpaca's own reason is shown for any refused order.
    - Changes under 0.5% of the book are skipped, to avoid churning (the
      buy/hold-spread idea from Novy-Marx & Velikov).
    - Funds Alpaca can't short (`NO_SHORT` in `settings-research.json`: the
-     currency and foreign-bond trusts) are long or flat only, in the research
+     currency and foreign-bond trusts, and DBB) are long or flat only, in the research
      and on the paper account alike.
 5. It saves the rebalance to `trend/` on the results branch, with performance
-   since the start against SPY and a 60/40 mix. It sends a `[BLEND]` message
+   since the start against SPY and a 60/40 mix. A second run on the same day
+   (a forced re-run) is saved beside the first as `DATE-2.json`, never over it. It sends a `[BLEND]` message
    (`[TREND]` for the trend design) with the sleeve weights and momentum picks.
 
 The research says designs like this earn their keep over years and in crises,
@@ -427,11 +433,11 @@ year.
   same close does nothing.
 - **Research, Saturdays** (`.github/workflows/paper-desk-research.yml`): 10:17am
   Pacific.
-- **Control, overnight until 14 December** (`.github/workflows/paper-desk.yml`):
-  the crypto desk. Starts at 11:03pm, watches for 40 minutes, takes entries
-  from 11:45pm to 4:30am, and reports around 4:40am. After `CONTROL_END` in the
-  workflow, the schedule skips it; a manual run still works. The memecoin desk
-  no longer runs; `npm run desk -- --desks meme` still runs it by hand.
+- **Control, stopped 9 December** (`.github/workflows/paper-desk.yml`): the
+  crypto desk. It has no schedule now and the workflow is switched off in
+  Actions; turn it back on there to run a session by hand (40 minutes of
+  watching, then 4.75 hours of entries). The memecoin desk no longer runs;
+  `npm run desk -- --desks meme` still runs it by hand.
 - **Stocks, retired** (`.github/workflows/paper-desk-stocks.yml`): manual only.
 
 - **Results:** the `paper-desk-results` branch. Its README links the evidence

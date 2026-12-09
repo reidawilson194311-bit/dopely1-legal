@@ -1,4 +1,4 @@
-import { limiter, SourceError } from '../sources.js';
+import { limiter, SourceError, alpacaReason } from '../sources.js';
 import { cents } from '../fees.js';
 
 /**
@@ -41,10 +41,7 @@ export function alpaca({ settings, keyId, secret, dataUrl = 'https://data.alpaca
           headers: { 'APCA-API-KEY-ID': keyId, 'APCA-API-SECRET-KEY': secret, 'content-type': 'application/json', ...init.headers },
         });
         const text = await res.text();
-        if (!res.ok) {
-          const msg = res.status === 401 || res.status === 403 ? 'keys refused (are they the PAPER keys?)' : text.slice(0, 160);
-          throw new SourceError('alpaca', `HTTP ${res.status} ${msg}`, res.status);
-        }
+        if (!res.ok) throw new SourceError('alpaca', `HTTP ${res.status} ${alpacaReason(res.status, text)}`, res.status);
         return text ? JSON.parse(text) : null;
       } catch (err) {
         if (err instanceof SourceError) throw err;

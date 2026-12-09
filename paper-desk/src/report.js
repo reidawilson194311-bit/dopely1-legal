@@ -166,7 +166,13 @@ export function nightSummary(db, nightId) {
   };
 }
 
-export const DESK_TITLES = { meme: 'Memecoin desk (Solana), retired', crypto: 'Crypto desk (majors on Coinbase data)', stocks: 'Stocks desk (Alpaca paper account), retired' };
+export const DESK_TITLES = { meme: 'Memecoin desk (Solana), retired', crypto: 'Crypto desk (majors on Coinbase data), stopped', stocks: 'Stocks desk (Alpaca paper account), retired' };
+
+/** Records oldest first by their own `at` time, when every one has it; otherwise left in the order given. */
+export function byTime(records) {
+  if (!records.every((r) => typeof r?.at === 'string')) return records;
+  return [...records].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
 const sessionWord = (desk) => (desk === 'stocks' ? 'day' : 'night');
 const fmtPct = (v) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
 
@@ -240,7 +246,7 @@ export function resultsIndex(desks, { research = false, trend = false, cryptoTre
     ...(research ? ['**[Research leaderboard](research/)**: every strategy tested on history, sorted by strength of outside evidence.', ''] : []),
     '## Control desks',
     '',
-    'The original short-horizon desks, which the evidence says lose after costs. They run as a two-week control to check that paper results match the backtest, then stop.',
+    'The original short-horizon desks, which the evidence says lose after costs. They ran as a control to check that paper results match the backtest, and both are now stopped: the memecoin desk on 1 December 2026, the crypto desk on 9 December 2026. Not one session of either ended up.',
     'Every session starts fresh at the same stack, so the totals add up separate sessions, not one growing account.',
     '',
     '| Desk | Sessions | In → out | x | Sessions up | Trades · avg trade after fees | Fees |',
