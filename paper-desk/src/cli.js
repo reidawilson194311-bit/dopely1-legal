@@ -10,11 +10,11 @@ import { scanCoin } from './seats/scanner.js';
 import { scoreCoin } from './seats/analyst.js';
 import { sizeTicket, paperBuy, paperSell } from './seats/executor.js';
 import { scanSymbol, scoreSymbol, spreadBps } from './liquid/strategy.js';
-import { buildReport, nightSummary, resultsPage, resultsIndex, money, hhmm } from './report.js';
+import { buildReport, nightSummary, resultsPage, resultsIndex, money, hhmm, byTime } from './report.js';
 import { tune } from './tune.js';
 import { telegram } from './telegram.js';
 import { runResearch, researchReport, researchPage } from './research/run.js';
-import { rebalanceTrend, trendMessage, trendPage, trendPerformance } from './trend/rebalance.js';
+import { rebalanceTrend, trendMessage, trendPage, trendPerformance, orderFailed } from './trend/rebalance.js';
 import { buildDashboard } from './dashboard.js';
 import { runCryptoTrend, cryptoTrendMessage, cryptoTrendPage } from './cryptotrend/desk.js';
 import { terminalSnapshot, terminalText } from './terminal/snapshot.js';
@@ -429,13 +429,19 @@ async function terminalSnapshotCmd() {
   if (snap.quotes.length === 0) process.exitCode = 1;
 }
 
-/** All saved rebalances in a folder, oldest first. */
+/**
+ * All saved records in a folder, oldest first: by their own time when every
+ * one has it (a repeat run on the same day is saved as DATE-2.json, which sorts
+ * before DATE.json by name), otherwise by file name.
+ */
 function readTrend(dir) {
   if (!dir || !existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()
-    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+  return byTime(
+    readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()
+      .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))),
+  );
 }
 
 /**
@@ -463,7 +469,7 @@ async function trendRebalance() {
   if (e.telegramToken && e.telegramChatId) {
     await telegram({ token: e.telegramToken, chatId: e.telegramChatId }).send(msg).catch((err) => console.log(`telegram: ${err.message}`));
   }
-  if (r.orders?.some((o) => o.status?.startsWith('failed'))) process.exitCode = 1;
+  if (r.orders?.some(orderFailed)) process.exitCode = 1;
 }
 
 /** The front page of the results branch: one line of totals per desk. */

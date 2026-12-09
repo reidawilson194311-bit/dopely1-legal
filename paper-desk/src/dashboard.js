@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { trendPerformance, DESIGNS } from './trend/rebalance.js';
+import { trendPerformance, DESIGNS, orderFailed } from './trend/rebalance.js';
+import { byTime } from './report.js';
 import { ROOT } from './settings.js';
 
 /**
@@ -71,10 +72,12 @@ const r2 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 100)
 
 function readDir(dir) {
   if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()
-    .map((f) => ({ file: f.replace(/\.json$/, ''), ...JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
+  return byTime(
+    readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()
+      .map((f) => ({ file: f.replace(/\.json$/, ''), ...JSON.parse(readFileSync(join(dir, f), 'utf8')) })),
+  );
 }
 
 /** The first Monday of the month after a 'YYYY-MM-DD' date: when the evidence desk rebalances next. */
@@ -139,13 +142,17 @@ function nightEnd(n) {
   return Number.isFinite(at) ? new Date(at).toISOString() : null;
 }
 
-/** The last day of the control period, from the overnight workflow, so the two can't disagree. */
+/**
+ * The control period, from the overnight workflow, so the two can't disagree:
+ * its last day, and whether it still runs on a schedule (it was stopped on
+ * 9 December 2026, when its schedule was removed).
+ */
 function controlEnd() {
   try {
     const yml = readFileSync(join(ROOT, '..', '.github', 'workflows', 'paper-desk.yml'), 'utf8');
-    return yml.match(/CONTROL_END:\s*'(\d{4}-\d{2}-\d{2})'/)?.[1] ?? null;
+    return { end: yml.match(/CONTROL_END:\s*'(\d{4}-\d{2}-\d{2})'/)?.[1] ?? null, stopped: !/^\s*schedule:/m.test(yml) };
   } catch {
-    return null;
+    return { end: null, stopped: false };
   }
 }
 
@@ -245,7 +252,7 @@ export function buildDashboard(root, { now = Date.now(), terminal = null } = {})
     const t0 = Date.parse(r.at);
     add(r.at, tag, 'REBAL', `monthly rebalance · ${w.filter((x) => x > 0).length} long, ${w.filter((x) => x < 0).length} short · ${Math.round(r.gross * 100)}% of the book`);
     (r.orders || []).forEach((o, i) =>
-      add(new Date(t0 + i + 1).toISOString(), tag, o.status?.startsWith('failed') ? 'FAIL' : 'ORDER', `${o.side} ${o.qty} ${o.symbol} · ${o.why}${o.status?.startsWith('failed') ? ` · ${o.status}` : ''}`, { symbol: o.symbol }),
+      add(new Date(t0 + i + 1).toISOString(), tag, orderFailed(o) ? 'FAIL' : 'ORDER', `${o.side} ${o.qty} ${o.symbol} · ${o.why}${orderFailed(o) ? ` · ${o.status}` : ''}`, { symbol: o.symbol }),
     );
   }
   for (const n of nights) {
@@ -296,6 +303,7 @@ export function buildDashboard(root, { now = Date.now(), terminal = null } = {})
     markets.push({ date: p.d, spy: r2((p.c / tail[0].c) * 100), sixtyForty: r2(mix), paper: eq && last ? r2((eq / rebalances[0].equity) * 100) : null });
   }
 
+  const control = controlEnd();
   const summary = {
     builtAt: new Date(now).toISOString(),
     design: last?.design || null,
@@ -322,7 +330,7 @@ export function buildDashboard(root, { now = Date.now(), terminal = null } = {})
     sleeveSpy: r4(last?.sleeves?.spy),
     momentumPicks: (last?.sleeves?.momentumPicks || []).join(', '),
     orders: last?.orders?.length ?? 0,
-    ordersFailed: (last?.orders || []).filter((o) => o.status?.startsWith('failed')).length,
+    ordersFailed: (last?.orders || []).filter(orderFailed).length,
     researchAt: lastRun?.ranAt ?? null,
     researchTrials: lastRun?.trials ?? null,
     researchFamilies: research.length,
@@ -331,7 +339,8 @@ export function buildDashboard(root, { now = Date.now(), terminal = null } = {})
     bestPassed: best?.passed ?? null,
     bestGates: best?.gates ?? null,
     liveDeskRulesTotal: r4(lastRun?.liveDeskRules?.total),
-    controlEnd: controlEnd(),
+    controlEnd: control.end,
+    controlStopped: control.stopped,
     memeIn: meme.in,
     memeOut: meme.out,
     memeNights: meme.nights,
@@ -390,7 +399,8 @@ export function buildDashboard(root, { now = Date.now(), terminal = null } = {})
       start: ct.start.equity, end: ct.equity, startOfWeek: before ? before.equity : ct.start.equity,
     }));
   }
-  for (const [tag, status] of [['CRYPTO', summary.controlEnd ? `control until ${summary.controlEnd}` : 'control'], ['MEME', 'retired']]) {
+  const cryptoStatus = summary.controlStopped ? `stopped${summary.controlEnd ? `, last session ${summary.controlEnd}` : ''}` : summary.controlEnd ? `control until ${summary.controlEnd}` : 'control';
+  for (const [tag, status] of [['CRYPTO', cryptoStatus], ['MEME', 'retired']]) {
     const done = nights.filter((n) => (DESK_TAGS[n.desk] || n.desk.toUpperCase()) === tag && n.finished);
     if (!done.length) continue;
     const week = done.filter((n) => (nightEnd(n) || '') >= weekAgo);

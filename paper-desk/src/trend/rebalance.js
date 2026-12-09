@@ -1,7 +1,7 @@
 import { alpacaHistory, makePanel } from '../research/history.js';
 import { indicators, trendTargets } from '../research/strategies.js';
 import { sleeveReturns, blendTargets, BLEND_START } from '../research/blend.js';
-import { limiter, SourceError } from '../sources.js';
+import { limiter, SourceError, alpacaReason } from '../sources.js';
 
 /**
  * The evidence-backed paper desk, trading one of two designs (PAPER_DESIGN in
@@ -47,7 +47,7 @@ export function paperAccount({ keyId, secret, gapMs = 320 }) {
         headers: { 'APCA-API-KEY-ID': keyId, 'APCA-API-SECRET-KEY': secret, 'content-type': 'application/json', ...init.headers },
       });
       const text = await res.text();
-      if (!res.ok) throw new SourceError('alpaca', `HTTP ${res.status} ${res.status === 401 || res.status === 403 ? 'keys refused (are they the PAPER keys?)' : text.slice(0, 200)}`, res.status);
+      if (!res.ok) throw new SourceError('alpaca', `HTTP ${res.status} ${alpacaReason(res.status, text)}`, res.status);
       return text ? JSON.parse(text) : null;
     });
   return {
@@ -56,6 +56,7 @@ export function paperAccount({ keyId, secret, gapMs = 320 }) {
     positions: () => call('/v2/positions'),
     asset: (s) => call(`/v2/assets/${s}`),
     order: (symbol, qty, side) => call('/v2/orders', { method: 'POST', body: JSON.stringify({ symbol, qty: String(qty), side, type: 'market', time_in_force: 'day' }) }),
+    getOrder: (id) => call(`/v2/orders/${encodeURIComponent(id)}`),
     history: () => call('/v2/account/portfolio/history?period=1A&timeframe=1D'),
   };
 }
@@ -67,7 +68,8 @@ const nyMonth = (ms) => nyDate(ms).slice(0, 7);
 /**
  * Orders that move current holdings to target share counts. A position that
  * flips between long and short is closed first, then reopened, because a
- * broker will not do both in one order. Changes worth less than minTradeUsd
+ * broker will not do both in one order; the reopen is marked `flip`, and is
+ * only sent once the close has filled. Changes worth less than minTradeUsd
  * are skipped, so the book is not churned over small wiggles (the
  * buy/hold-spread idea from Novy-Marx and Velikov 2016).
  */
@@ -81,7 +83,7 @@ export function planOrders({ targetQty, currentQty, prices, minTradeUsd }) {
     const flips = have !== 0 && want !== 0 && Math.sign(want) !== Math.sign(have);
     if (flips) {
       orders.push({ symbol: s, qty: Math.abs(have), side: have > 0 ? 'sell' : 'buy', why: 'close before flipping' });
-      orders.push({ symbol: s, qty: Math.abs(want), side: want > 0 ? 'buy' : 'sell', why: want > 0 ? 'open long' : 'open short' });
+      orders.push({ symbol: s, qty: Math.abs(want), side: want > 0 ? 'buy' : 'sell', why: want > 0 ? 'open long' : 'open short', flip: true });
       continue;
     }
     const delta = want - have;
@@ -97,7 +99,32 @@ export function planOrders({ targetQty, currentQty, prices, minTradeUsd }) {
   return { orders, skipped };
 }
 
-export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun = false, force = false, lastRebalance = null, now = Date.now() }) {
+/** An order that did not go through: refused by Alpaca, or held back because the close before it never filled. */
+export const orderFailed = (o) => /^(failed|not sent)/.test(o?.status || '');
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Alpaca order states after which an order will never fill. */
+const DEAD = new Set(['canceled', 'expired', 'rejected', 'done_for_day', 'stopped', 'suspended']);
+
+/**
+ * Waits for an order to fill, asking Alpaca every pollMs for up to waitMs.
+ * Returns Alpaca's last word on it: 'filled', a dead state, or the state it was
+ * still in when time ran out.
+ */
+async function waitForFill(acct, id, { waitMs, pollMs, sleep }) {
+  let status = 'unknown';
+  for (let waited = 0; ; waited += pollMs) {
+    try {
+      status = (await acct.getOrder(id)).status;
+    } catch (err) {
+      status = `unknown (${err.message})`;
+    }
+    if (status === 'filled' || DEAD.has(status) || waited >= waitMs) return status;
+    await sleep(pollMs);
+  }
+}
+
+export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun = false, force = false, lastRebalance = null, now = Date.now(), fillWaitMs = 90_000, pollMs = 2_000, sleep = wait }) {
   const design = designOf(R);
   const acct = paperAccount({ keyId: e.alpacaKeyId, secret: e.alpacaSecret });
   const clock = await acct.clock();
@@ -181,18 +208,39 @@ export async function rebalanceTrend({ settings: R, e, log = console.log, dryRun
 
   const { orders, skipped } = planOrders({ targetQty, currentQty, prices, minTradeUsd: capital * R.TREND_MIN_TRADE_FRACTION });
   const placed = [];
-  for (const o of orders) {
-    if (dryRun) {
-      placed.push({ ...o, status: 'dry run' });
-      continue;
-    }
+  const send = async (o) => {
+    if (dryRun) return { ...o, status: 'dry run' };
     try {
       const res = await acct.order(o.symbol, o.qty, o.side);
-      placed.push({ ...o, status: res.status, id: res.id });
+      return { ...o, status: res.status, id: res.id };
     } catch (err) {
-      placed.push({ ...o, status: `failed: ${err.message}` });
       log(`order failed: ${o.side} ${o.qty} ${o.symbol}: ${err.message}`);
+      return { ...o, status: `failed: ${err.message}` };
     }
+  };
+  // Everything but the reopen half of a flip goes first. Alpaca refuses the
+  // reopen while the close is still pending (on 7 December the DBA long was
+  // refused that way), so each reopen waits until its close has filled.
+  for (const o of orders.filter((x) => !x.flip)) placed.push(await send(o));
+  for (const o of orders.filter((x) => x.flip)) {
+    if (dryRun) {
+      placed.push(await send(o));
+      continue;
+    }
+    const close = placed.find((p) => p.symbol === o.symbol && p.why === 'close before flipping');
+    let state = close?.status || 'missing';
+    if (close?.id && !orderFailed(close)) {
+      state = await waitForFill(acct, close.id, { waitMs: fillWaitMs, pollMs, sleep });
+      close.status = state;
+    }
+    if (state === 'filled') {
+      placed.push(await send(o));
+      continue;
+    }
+    const why = orderFailed(close) ? 'the close was refused' : `the close was still "${state}" after ${Math.round(fillWaitMs / 1000)} seconds`;
+    placed.push({ ...o, status: `not sent: ${why}` });
+    notes.push(`${o.symbol}: ${why}, so the ${o.why.replace('open ', '')} side was not opened. A forced run (force) finishes it.`);
+    log(`order held back: ${o.side} ${o.qty} ${o.symbol}: ${why}`);
   }
 
   // Performance so far, from Alpaca's own record of the paper account's daily equity.
@@ -256,7 +304,7 @@ export function trendPerformance(rebalances) {
   const end = hist.at(-1).d;
   const spy = retBetween(last.spy || [], start, end);
   const ief = retBetween(last.ief || [], start, end);
-  return { start, end, startEq, endEq, ret: endEq / startEq - 1, worst, spy, sixtyForty: spy != null && ief != null ? 0.6 * spy + 0.4 * ief : null, weeks: rebalances.filter((r) => !r.dryRun && !r.skipReason).length };
+  return { start, end, startEq, endEq, ret: endEq / startEq - 1, worst, spy, sixtyForty: spy != null && ief != null ? 0.6 * spy + 0.4 * ief : null, weeks: new Set(rebalances.filter((r) => !r.dryRun && !r.skipReason).map((r) => r.at.slice(0, 10))).size };
 }
 
 const tagOf = (r) => `[${DESIGNS[r.design || 'trend'].tag}]`;
@@ -274,7 +322,7 @@ export function trendMessage(r, perf) {
     `${tagOf(r)} monthly rebalance${r.dryRun ? ' (dry run, nothing sent)' : ''}, PAPER: ${longs} long, ${shorts} short, gross ${Math.round(r.gross * 100)}% of the book.`,
     ...(r.sleeves ? [`Equal-risk sleeves: ${sleeveLine(r.sleeves)}.`] : []),
     `Biggest: ${top || 'none'}.`,
-    `${r.orders.length} orders${r.orders.some((o) => o.status?.startsWith('failed')) ? ` (${r.orders.filter((o) => o.status?.startsWith('failed')).length} failed)` : ''}, ${r.skipped.length} small changes skipped. Equity $${Math.round(r.equity).toLocaleString('en-US')}.`,
+    `${r.orders.length} orders${r.orders.some(orderFailed) ? ` (${r.orders.filter(orderFailed).length} failed or held back)` : ''}, ${r.skipped.length} small changes skipped. Equity $${Math.round(r.equity).toLocaleString('en-US')}.`,
   ];
   if (perf) lines.push(`Since ${perf.start}: ${pct(perf.ret)} (worst dip ${pct(perf.worst)}); SPY ${pct(perf.spy)}, 60/40 ${pct(perf.sixtyForty)} over the same days.`);
   return lines.join('\n');
@@ -292,10 +340,12 @@ export function trendPage(rebalances) {
   const design = rebalances.filter((r) => !r.skipReason).at(-1)?.design || 'trend';
   const rows = rebalances
     .filter((r) => !r.skipReason)
-    .map((r) => {
+    .map((r, i, all) => {
+      // A second run the same day (a forced re-run) gets its own row and says so.
+      const repeat = i > 0 && all[i - 1].at.slice(0, 10) === r.at.slice(0, 10);
       const sorted = Object.entries(r.weights).filter(([, w]) => w !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
       const how = r.sleeves ? `blend: ${sleeveLine(r.sleeves)}` : r.design || 'trend';
-      return `| ${r.at.slice(0, 10)}${r.dryRun ? ' (dry run)' : ''} | ${how} | $${Math.round(r.equity).toLocaleString('en-US')} | ${sorted.filter(([, w]) => w > 0).length} / ${sorted.filter(([, w]) => w < 0).length} | ${Math.round(r.gross * 100)}% | ${sorted.slice(0, 4).map(([s, w]) => `${w > 0 ? '+' : '−'}${s} ${Math.round(Math.abs(w) * 100)}%`).join(', ')} | ${r.orders.length} |`;
+      return `| ${r.at.slice(0, 10)}${r.dryRun ? ' (dry run)' : ''}${repeat ? ' (repeat run)' : ''} | ${how} | $${Math.round(r.equity).toLocaleString('en-US')} | ${sorted.filter(([, w]) => w > 0).length} / ${sorted.filter(([, w]) => w < 0).length} | ${Math.round(r.gross * 100)}% | ${sorted.slice(0, 4).map(([s, w]) => `${w > 0 ? '+' : '−'}${s} ${Math.round(Math.abs(w) * 100)}%`).join(', ')} | ${r.orders.length} |`;
     });
   return [
     `# Evidence desk (paper): ${design}`,

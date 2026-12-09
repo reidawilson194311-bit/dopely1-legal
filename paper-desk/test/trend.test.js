@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planOrders, rebalanceTrend, trendPerformance, trendMessage, trendPage } from '../src/trend/rebalance.js';
+import { planOrders, rebalanceTrend, trendPerformance, trendMessage, trendPage, orderFailed } from '../src/trend/rebalance.js';
+import { alpacaReason } from '../src/sources.js';
+import { byTime } from '../src/report.js';
 
 test('orders: flips close first, small top-ups wait, closes always go, sells before buys', () => {
   const { orders, skipped } = planOrders({
@@ -17,7 +19,7 @@ test('orders: flips close first, small top-ups wait, closes always go, sells bef
 });
 
 /** Stand in for Alpaca's paper trading and data APIs; records every call. */
-function fakeAlpaca({ isOpen = true, positions = [], shortable = true, n = 330 } = {}) {
+function fakeAlpaca({ isOpen = true, positions = [], shortable = true, n = 330, fill = 'filled', refuse = null } = {}) {
   const calls = [];
   const real = globalThis.fetch;
   const day = (i) => new Date(Date.UTC(2025, 0, 2) + i * 86_400_000).toISOString().slice(0, 10);
@@ -41,7 +43,14 @@ function fakeAlpaca({ isOpen = true, positions = [], shortable = true, n = 330 }
     if (u.pathname === '/v2/account') return ok({ equity: '100000' });
     if (u.pathname === '/v2/positions') return ok(positions);
     if (u.pathname.startsWith('/v2/assets/')) return ok({ shortable });
-    if (u.pathname === '/v2/orders' && method === 'POST') return ok({ id: `o${calls.length}`, status: 'accepted' });
+    if (u.pathname === '/v2/orders' && method === 'POST') {
+      const b = JSON.parse(init.body);
+      // refuse: (order) => true for the orders Alpaca turns down, with the body it sends.
+      if (refuse?.(b)) return new Response(JSON.stringify({ code: 40310000, message: 'potential wash trade detected. use complex orders' }), { status: 403 });
+      return ok({ id: `o${calls.length}`, status: 'accepted' });
+    }
+    // An order's state: `fill` says what Alpaca reports for it ('filled' unless a test says otherwise).
+    if (u.pathname.startsWith('/v2/orders/') && method === 'GET') return ok({ id: u.pathname.split('/').pop(), status: fill });
     if (u.pathname === '/v2/account/portfolio/history') return ok({ timestamp: [1795000000, 1795086400], equity: [100000, 100500] });
     return new Response('{}', { status: 404 });
   };
@@ -166,4 +175,69 @@ test('performance is measured from the first real rebalance, against SPY and 60/
   const page = trendPage([first, second]);
   assert.match(page, /\*\*Since 2026-11-27 \(2 rebalances\): \+1\.0%, worst dip -1\.0%\. Same days: SPY \+1\.0%, 60\/40 \+0\.2%\.\*\*/);
   assert.match(page, /\| 2026-11-30 \| trend \| \$100,000 \| 1 \/ 1 \| 30% \| \+SPY 20%, −TLT 10% \| 0 \|/);
+});
+
+test('flips: the reopen waits for the close to fill; held back if it never does, or if the close is refused', async () => {
+  const quick = { fillWaitMs: 6, pollMs: 2, sleep: async () => {} };
+  // The close fills: Alpaca is asked about it before the reopen goes out.
+  let f = fakeAlpaca({ positions: [{ symbol: 'TLT', qty: '10' }] });
+  try {
+    const r = await rebalanceTrend({ settings: R, e, now: NOW, log: () => {}, ...quick });
+    const tlt = f.calls.filter((c) => (c.body?.symbol === 'TLT') || c.path.startsWith('/v2/orders/'));
+    assert.deepEqual(tlt.map((c) => `${c.method} ${c.body ? c.body.side : 'status'}`), ['POST sell', 'GET status', 'POST sell']);
+    const close = r.orders.find((o) => o.symbol === 'TLT' && o.why === 'close before flipping');
+    assert.equal(close.status, 'filled');
+    assert.ok(!r.orders.some(orderFailed));
+  } finally {
+    f.restore();
+  }
+  // The close is still open when time runs out: the reopen is not sent, and the message says so.
+  f = fakeAlpaca({ positions: [{ symbol: 'TLT', qty: '10' }], fill: 'new' });
+  try {
+    const r = await rebalanceTrend({ settings: R, e, now: NOW, log: () => {}, ...quick });
+    const posts = f.calls.filter((c) => c.method === 'POST' && c.body.symbol === 'TLT');
+    assert.equal(posts.length, 1, 'only the close went out');
+    const open = r.orders.find((o) => o.symbol === 'TLT' && o.flip);
+    assert.match(open.status, /^not sent: the close was still "new" after 0 seconds/);
+    assert.ok(orderFailed(open));
+    assert.match(r.notes.join('\n'), /TLT: the close was still "new".*so the short side was not opened\. A forced run \(force\) finishes it\./);
+    assert.match(trendMessage(r, null), /orders \(1 failed or held back\)/);
+  } finally {
+    f.restore();
+  }
+  // A close Alpaca refuses: its reason is shown, and the reopen is held back.
+  f = fakeAlpaca({ positions: [{ symbol: 'TLT', qty: '10' }], refuse: (b) => b.symbol === 'TLT' });
+  try {
+    const r = await rebalanceTrend({ settings: R, e, now: NOW, log: () => {}, ...quick });
+    const [close, open] = r.orders.filter((o) => o.symbol === 'TLT');
+    assert.equal(close.status, 'failed: alpaca: HTTP 403 potential wash trade detected. use complex orders');
+    assert.equal(open.status, 'not sent: the close was refused');
+    assert.equal(f.calls.filter((c) => c.method === 'POST' && c.body.symbol === 'TLT').length, 1);
+  } finally {
+    f.restore();
+  }
+});
+
+test("Alpaca's own reason is shown; only a bare 401/403 is put down to the keys", () => {
+  assert.equal(alpacaReason(403, '{"code":40310000,"message":"potential wash trade detected. use complex orders"}'), 'potential wash trade detected. use complex orders');
+  assert.equal(alpacaReason(422, '{"message":"qty must be > 0"}'), 'qty must be > 0');
+  assert.equal(alpacaReason(403, '{"message":"forbidden."}'), 'forbidden.: keys refused (are they the PAPER keys?)');
+  assert.equal(alpacaReason(403, ''), 'keys refused (are they the PAPER keys?)');
+  assert.equal(alpacaReason(401, '{"message":"request is not authorized"}'), 'request is not authorized: keys refused (are they the PAPER keys?)');
+  assert.equal(alpacaReason(500, '<html>Bad gateway</html>'), '<html>Bad gateway</html>');
+});
+
+test('a repeat run the same day is its own record: sorted by time, its own row, one rebalance day', () => {
+  const base = { asOf: '2026-12-04', equity: 100000, weights: { SPY: 0.2 }, gross: 0.2, orders: [], skipped: [], history: [{ d: '2026-12-07', equity: 100000 }] };
+  const first = { ...base, at: '2026-12-07T17:38:10Z', orders: [{}, {}] };
+  const repeat = { ...base, at: '2026-12-07T17:39:52Z', orders: [{}] };
+  const earlier = { ...base, at: '2026-11-30T15:20:00Z', asOf: '2026-11-27' };
+  // Saved as 2026-12-07-2.json, the repeat sorts before 2026-12-07.json by name; by time it comes after.
+  const sorted = byTime([earlier, repeat, first]);
+  assert.deepEqual(sorted.map((r) => r.at), [earlier.at, first.at, repeat.at]);
+  assert.deepEqual(byTime([{ x: 1 }, { at: 'b' }]), [{ x: 1 }, { at: 'b' }], 'records without times keep their order');
+  assert.equal(trendPerformance(sorted).weeks, 2);
+  const page = trendPage(sorted);
+  assert.match(page, /\| 2026-12-07 \| trend \| \$100,000 \| 1 \/ 0 \| 20% \| \+SPY 20% \| 2 \|/);
+  assert.match(page, /\| 2026-12-07 \(repeat run\) \| trend \| \$100,000 \| 1 \/ 0 \| 20% \| \+SPY 20% \| 1 \|/);
 });
