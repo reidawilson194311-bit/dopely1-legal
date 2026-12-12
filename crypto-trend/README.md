@@ -2,12 +2,13 @@
 
 The research desk's breakout rule on 12 major coins, once a day after the 00:00 UTC close: a coin comes in when it closes at a new 20-day high and goes out when it closes at a new 10-day low, each sized by its own volatility, the rest in cash. Paper fills at Coinbase's live bid and ask with a 0.6% fee each way. No account, no key, nothing sent.
 
-**Since 2026-12-03: $10,000.00 → $10,000.00 (+0.0%). Holding Bitcoin instead: -11.9%.**
+**Since 2026-12-03: $10,000.00 → $10,000.00 (+0.0%). Holding Bitcoin instead: -10.6%.**
 
 In the research (2019 to 2026, years it was not tuned on) this rule made less than holding Bitcoin, with a much smaller worst drop. Weeks prove little.
 
 | Day (UTC close) | Equity | Since start | BTC since start | Holding | Trades |
 |---|---|---|---|---|---|
+| 2026-12-11 | $10,000.00 | +0.0% | -10.6% | cash | – |
 | 2026-12-10 | $10,000.00 | +0.0% | -11.9% | cash | – |
 | 2026-12-09 | $10,000.00 | +0.0% | -8.2% | cash | – |
 | 2026-12-08 | $10,000.00 | +0.0% | -10.3% | cash | – |
