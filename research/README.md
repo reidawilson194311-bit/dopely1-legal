@@ -1,6 +1,6 @@
 # Research desk: leaderboard
 
-Latest run 2026-12-26 17:38 UTC · 101 variants tried · nothing here trades.
+Latest run 2026-12-26 21:48 UTC · 101 variants tried · nothing here trades.
 
 **Gates** (PASS or fail): a strategy passes only if it clears every one. It must be profitable after costs on data it never saw (walk-forward), up in most windows, have a deflated Sharpe that rules out luck given every variant tried, a low probability of overfitting, still make money at double costs, and have enough trades. Only a PASS moves on to paper trading.
 
@@ -30,10 +30,10 @@ Latest run 2026-12-26 17:38 UTC · 101 variants tried · nothing here trades.
 | weak | fail | no edge | mean-reversion | etf | +1.7% | 0.39 | -9% | 2018 -4% | +13.6% / 0.77 / -34% | 0.49 | 0.48 | 1616 | 76% | 27y | 4/7 |
 | weak | fail | no edge | Connors RSI(2) on SPY *(as published)* | etf | +2.2% | 0.36 | -15% | 2018 -9% | +13.6% / 0.77 / -34% | 0.46 | n/a | 81 | 75% | 32y | 4/7 |
 | weak | fail | no edge | mean-reversion | crypto | +1.4% | 0.17 | -16% | 2019 -4% | +37.9% / 0.83 / -77% | 0.00 | 0.09 | 257 | 29% | 131y | 3/7 |
-| contradicted | fail | no edge | crypto-desk-rules | crypto-5m | -96.6% in 151d | -48.43 | -97% | 2026* -97% | -45.0% / -0.84 / -50% | 0.00 | 0.04 | 3695 | 5458% | – | 2/7 |
+| contradicted | fail | no edge | crypto-desk-rules | crypto-5m | -96.6% in 151d | -48.64 | -97% | 2026* -97% | -45.0% / -0.84 / -50% | 0.00 | 0.04 | 3699 | 5464% | – | 2/7 |
 
 *as published*: run exactly as its author wrote it, untuned. \* the worst year is a part year.
 
-The live crypto desk's own settings, on 241 days of 5-minute bars: 4029 trades, -97.5% over the period, worst drawdown -97.5%.
+The live crypto desk's own settings, on 241 days of 5-minute bars: 4030 trades, -97.5% over the period, worst drawdown -97.5%.
 
 Full reports for every run are in `runs/`.
